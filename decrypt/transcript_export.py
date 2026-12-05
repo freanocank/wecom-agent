@@ -77,7 +77,7 @@ def export_chat(store, database, conversation, output_path, *, days=None, output
     if output_format not in ("txt", "markdown", "html", "json", "csv"):
         raise ValueError("不支持的导出格式")
     rows = list(store.iter_messages(conversation=target["id"], days=days))
-    manifest = export_media(rows, database, cache_root, output_path) if with_media else None
+    manifest = export_media(rows, database, cache_root, output_path, platform=store.platform) if with_media else None
     entries = manifest["entries"] if manifest else []
     with atomic_output(output_path, newline="" if output_format == "csv" else None) as stream:
         if output_format == "json":
