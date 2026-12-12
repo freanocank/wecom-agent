@@ -105,3 +105,9 @@ tests/                            单元测试
 - MCP 的返回值可能进入宿主日志和云端模型。默认保留全套工具。在服务环境中设置 `WECOM_MCP_MODE=documents-readonly` 或 `off` 后重新连接可缩小暴露范围。
 - 密钥、数据库和聊天导出必须留在版本库外。忽略规则和提交钩子不能代替人工核对。
 - 任何线上写操作必须先确认对象、内容和影响范围。
+
+## 贡献与致谢
+
+感谢所有[代码贡献者](https://github.com/freanocank/wecom-agent/graphs/contributors)，也感谢报告问题、提出建议和参与测试的朋友。每当我们合并或部分采纳外部 PR，都会在这里注明作者、具体贡献和原始 PR 链接。
+
+- [@wdfk-prog](https://github.com/wdfk-prog) 让 Windows 用户可以导出多层合并转发记录中的图片。作者用真实聊天记录测试，确认导出的图片与缓存原图一致（[PR #4](https://github.com/freanocank/wecom-agent/pull/4)）。

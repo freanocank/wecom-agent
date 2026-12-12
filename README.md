@@ -103,3 +103,9 @@ tests/                            unit tests
 - MCP responses can reach the host, logs and cloud models. The default is full access to the tool set. Set `WECOM_MCP_MODE=documents-readonly` or `off` in the server environment and reconnect to limit exposure.
 - Keep snapshots, credentials and exports outside version control. Review staged changes even when ignore rules and hooks are active.
 - Every online write operation must confirm target, content, and impact before execution.
+
+## Contributors and acknowledgments
+
+Thank you to our [code contributors](https://github.com/freanocank/wecom-agent/graphs/contributors) and everyone who reports issues, suggests improvements, or tests changes. When we merge a community pull request or adopt part of it, we credit the author here, describe their contribution, and link to the original PR.
+
+- [@wdfk-prog](https://github.com/wdfk-prog) added support for exporting images from nested forwarded chats on Windows. They tested the feature with real chat records and confirmed that the exported images matched the cached originals ([PR #4](https://github.com/freanocank/wecom-agent/pull/4)).
