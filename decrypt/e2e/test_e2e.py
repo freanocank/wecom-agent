@@ -5,7 +5,7 @@
 前提:
   macOS  : 已 read_wecom.py 解密(decrypt/macos/decrypted/ + wxwork_keys.json)
   Windows: 已 run.ps1/解密(Documents\\WXWork\\<id>\\Data 明文缓存 + key)
-输出: 逐项 ✓/✗ + 末尾 N/N PASS。对齐 wechat-decrypt/test_e2e.py。9 子命令 + --json。
+输出: 逐项 ✓/✗ + 末尾 N/N PASS。对齐 wechat-data-export/test_e2e.py。9 子命令 + --json。
 """
 import sys
 import os

@@ -7,7 +7,7 @@
 
 [Documentation](https://wecom-agent.readthedocs.io/en/latest/) | English | [中文](README_ZH.md)
 
-WeCom Agent decrypts, searches and exports local WeCom chat history and cached media. It also works with online documents and sheets through the official WeCom CLI.
+Search and export authorized WeCom chat history and cached media. Work with online documents and sheets through the official WeCom CLI. The local tools include database decryption.
 
 This independent project is unaffiliated with Tencent. Confirm [access and data handling](SECURITY.md) with your organization before use.
 

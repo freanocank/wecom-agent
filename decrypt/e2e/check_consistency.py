@@ -14,8 +14,16 @@ import sys
 
 H = os.path.expanduser("~")
 SKILLS_ROOT = os.environ.get("SKILLS_ROOT", f"{H}/.codex/skills")
-SK_WX = os.environ.get("WECHAT_SKILL_DIR", os.path.join(SKILLS_ROOT, "wechat-decrypt"))
-LG_WX = os.environ.get("WECHAT_LANGLOBAL_DIR", f"{H}/Desktop/Langlobal/wechat-decrypt")
+
+
+def _wechat_dir(root):
+    current = os.path.join(root, "wechat-data-export")
+    previous = os.path.join(root, "wechat-decrypt")
+    return previous if not os.path.lexists(current) and os.path.isdir(previous) else current
+
+
+SK_WX = os.environ.get("WECHAT_SKILL_DIR", _wechat_dir(SKILLS_ROOT))
+LG_WX = os.environ.get("WECHAT_LANGLOBAL_DIR", _wechat_dir(f"{H}/Desktop/Langlobal"))
 SK_WC = os.environ.get("WECOM_SKILL_DIR", os.path.join(SKILLS_ROOT, "wecom-agent"))
 LG_WC = os.environ.get("WECOM_LANGLOBAL_DIR", f"{H}/Desktop/Langlobal/wecom-agent")
 
