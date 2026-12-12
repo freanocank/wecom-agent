@@ -153,7 +153,7 @@ def export_chat(store, database, conversation, output_path, *, days=None, output
             if selected:
                 manifest = export_selected(rows, database, cache_root, directory, selection, mapping)
             else:
-                manifest = export_media(rows, database, cache_root, output_path) if with_media else None
+                manifest = export_media(rows, database, cache_root, output_path, platform=store.platform) if with_media else None
             result = _publish(rows, target, output_path, output_format, manifest, inline_root)
             complete = True
             return result
