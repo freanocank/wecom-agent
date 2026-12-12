@@ -91,6 +91,7 @@ Python 模块命令从 skill 根目录运行，使用当前环境已配置依赖
 - 用 `wecom_conversations`、`wecom_read_chat`、`wecom_search` 查快照。重名时先确认会话，使用返回的唯一会话 ID。按用户指定日期和数量分页。
 - 按会话用 `wecom_export_chat` 导出。要在一个 HTML 内看图和播放视频，传 `media="all", single_file=true`，只要图片或视频时用 `images` 或 `videos`。未要求媒体时保持默认。媒体筛选只影响原件，消息范围由会话和 `days` 决定。
 - `media_senders` 精确匹配发送者名或 ID，`media_ids` 是该会话的 `local_id` 字符串列表。可设 `media_start`、`media_end`（含当天）和 `media_max_mb`（每个文件的 MiB 上限）。指定原件用本地 JSON 文件路径 `media_map`，单独传入时只带入列出的文件。详见[媒体选择示例](docs/local-reading.md#choose-pictures-and-videos)。
+- Windows 支持合并转发中的图片，最多展开 8 层。按外层消息的发送人、日期和 `local_id` 筛选，单文件大小上限逐张生效。检查 `media.partial` 和 `media_items`，有缺图时说明实际导出数量和原因。
 - 若需要语音和普通文件，单独用旧参数 `with_media=true`，保留清单和对应资源目录。用 `wecom_openfile` 定位聊天里的文件。
 - 本地快照缺失或滞后时说明数据时点与缺口。按[本地读取与导出](docs/local-reading.md)核对数据来源和已有授权，Windows 必须指定目标账号目录，macOS 多账号须明确选择 profile。
 - 文档需要线上最新版时用 `wecom_doc_read`。如果线上读取不可用，可按路径或文件名查询本地缓存，标注来源与版本限制。

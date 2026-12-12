@@ -1,4 +1,5 @@
 import contextlib
+import hashlib
 import importlib.util
 import io
 import json
@@ -11,7 +12,7 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
 
-from local_fixtures import PNG, add_message, database, media_payload, own_test_files
+from local_fixtures import PNG, add_message, database, media_payload, own_test_files, pb
 
 from decrypt.local_io import connect_readonly
 from decrypt.local_query import MessageStore
@@ -84,6 +85,28 @@ class PlatformTests(unittest.TestCase):
             literal = json.loads(server.wecom_search("--limit"))
         self.assertEqual(result["messages"][0]["content"], self.long)
         self.assertEqual(literal["keyword"], "--limit")
+
+    def test_windows_mcp_exports_only_the_requested_forward_in_one_html(self):
+        import server
+        checksum = hashlib.md5(PNG, usedforsecurity=False).hexdigest()
+        payload = media_payload(checksum) + pb((4, len(PNG)))
+        good = pb((5, 14), (103, payload))
+        missing = pb((5, 14), (103, media_payload("2" * 32)))
+        nested = pb((5, 4), (107, pb((1, good), (1, missing))))
+        add_message(self.path, 11, 4, pb((1, nested)))
+        output = self.root / "single.html"
+        with (patch.object(win, "decrypt_db", side_effect=self.decrypt), patch.object(win, "DEC", str(self.root)),
+              patch.dict(os.environ, {"WECOM_CACHE_DIR": str(self.cache)}), patch.object(server, "_PLAT", "windows"),
+              patch.object(server, "_local_module", return_value=win), patch.object(server, "_win_key", return_value=b"test")):
+            result = json.loads(server.wecom_export_chat("101", str(output), media="all", single_file=True,
+                                                          media_ids=["11"], media_senders=["发送者全名"]))
+        self.assertEqual(result["media"], {"excluded": 1, "partial": 1})
+        self.assertEqual(result["media_items"], {"excluded": 1, "resolved": 1, "not_found": 1})
+        self.assertIsNone(result["manifest"])
+        page = output.read_text(encoding="utf-8")
+        self.assertEqual(page.count("data:image/png;base64,"), 1)
+        self.assertIn("子消息 1.2 · 未找到本地原件", page)
+        self.assertNotIn("private-remote-key", page)
 
     def test_windows_decryption_includes_real_wal_through_shared_read(self):
         with contextlib.closing(sqlite3.connect(self.path)) as conn, conn:

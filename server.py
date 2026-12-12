@@ -189,6 +189,7 @@ def wecom_export_chat(
     """按会话导出 TXT/Markdown/HTML/JSON/CSV。media 可选 none、images、videos、all（图片和视频）。
     single_file 仅限 HTML。media_map 为本地 JSON 路径，按当前会话 local_id 指定原件，单独使用仅包含映射项。
     媒体可按发送者名称或 ID、local_id、起止日期 YYYY-MM-DD 和单文件 MiB 上限筛选，保留文字。
+    Windows 可导出合并转发中的图片，按外层消息筛选。media.partial 统计部分导出的消息，media_items 按附件统计。
     旧版 with_media 单独使用，含语音与文件的清单及资源目录。
     """
     try:

@@ -78,7 +78,9 @@ The adapter uses these observed native payload profiles:
 | 16, voice | field 10 resource ID | `Voices` registered ID directory or filename |
 | 29, emotion | field 6 resource ID | `Emotions` registered ID directory or filename |
 
-Windows uses singular cache names (`Image`, `File`, `Voice`, `Emotion`) with the shared payload parser. Resource IDs are **not assumed to be content checksums**. Multiple distinct files matching the same resource are reported as `ambiguous`; byte-identical cached copies may share a resolution. Plain JPEG/PNG/GIF/WebP are detected by signature, including `.dat` names. An unreadable image is `encrypted_unsupported`; missing local files are `not_found`; malformed or unknown payloads are `unsupported`. Nested media inside forwarded/compound cards are not guessed from arbitrary strings. This implementation does not fetch remote files or add an encrypted-image decoder.
+Windows uses singular cache names (`Image`, `File`, `Voice`, `Emotion`). Ordinary media use resource IDs for lookup. See [forwarded pictures](#forwarded-pictures-on-windows) for the one observed profile that supplies a content checksum. Distinct files matching the same resource are `ambiguous`. Byte-identical copies can share a match.
+
+The exporter recognizes JPEG, PNG, GIF and WebP by signature, including files with `.dat` names. The legacy exporter marks ordinary images it cannot decode as `encrypted_unsupported`. Missing files are `not_found` and unknown payloads are `unsupported`. The exporter only uses the local cache and any explicitly mapped files.
 
 The corrected macOS type labels (14=image, 16=voice) and native cache relations were checked on WeCom 5.0.12. A temporary local smoke run decrypted Info.db/Session.db, including the live Session WAL, and checked 60 media messages: 33 resolved, 27 not cached. Only aggregate counts were recorded, and temporary private outputs were removed. Windows adapters and Win32 shared WAL reading are covered by synthetic fixtures in CI; no current native Windows account was used for this change.
 
@@ -100,6 +102,14 @@ The same options work with the Windows exporter and `decrypt/export_wxwork.py --
 - For other videos or a saved copy, use a JSON object such as `{"22":"saved/menu.png","23":"saved/review.mp4"}`. Use only IDs from the current conversation. Relative paths start at the map's parent directory. A map by itself is an allowlist. Combining it with `--media` enables cache matching for unmapped messages. An explicit mapping always takes precedence.
 - In HTML, `--single-file` embeds the selected assets using data URLs and cleans up temporary files. Without it, keep the linked assets and manifest together. MP4 and WebM playback depends on the browser's codec support. Images support JPEG, PNG, GIF and WebP. The exporter does not transcode or fetch remote content.
 - Base64 adds roughly one third to the included file sizes. For many large recordings use linked assets or a smaller media window. Share a self-contained page only with people who should have the original files.
+
+### Forwarded pictures on Windows
+
+Use `--media images` or `--media all` for linked or single-file HTML, or use `--with-media` for the legacy export. For a recognized Windows type-4 forward, the exporter follows nested records up to eight levels and keeps pictures in message order. Text-only forwards do not generate image entries. Sender, date and message ID filters apply to the outer message. The size limit applies to each picture. A manual mapping for the outer message takes precedence over automatic extraction.
+
+Only the observed forwarded-image profile uses field 10 as a content MD5. The exporter checks the bytes against that value. If a size is present in field 4 or 19, it can also find a matching file elsewhere under `Image` by size and digest. Without a size, it only checks candidates indexed by resource ID. Ordinary pictures keep their resource-ID lookup.
+
+The result counts messages by status in `media`. A forward with some exported pictures and missing or unreadable content is `partial`. The `media_items` counts expand processed forwards into individual pictures. The HTML total counts displayed pictures, including repeated ones. HTML, Markdown and TXT show missing pictures at their original positions. A linked export also lists each picture in the manifest under `items`. A `child_path` of `[2, 3]` means the third message inside the second child. Malformed or deeper branches are listed under `issues` and do not inflate the picture count.
 
 ## Relocated data and multiple accounts
 

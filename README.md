@@ -45,6 +45,8 @@ Relocated decrypted databases and media caches use `WECOM_DECRYPTED_DIR` and `WE
 
 For [selective offline export](docs/local-reading.md#choose-pictures-and-videos), use `--media images`, `--media videos` or `--media all`. Add `--single-file` to embed the chosen pictures and playable videos in HTML. Filter by sender, local message ID, dates or per-file size. Use the existing `--with-media` separately for a wider cache export that includes files and voice.
 
+On Windows, `--media images`, `--media all` and `--with-media` include verified pictures from [forwarded chats](docs/local-reading.md#forwarded-pictures-on-windows) up to eight levels deep. HTML shows how many pictures were exported and where an original was unavailable.
+
 ## Online Documents And Sheets
 
 ```bash

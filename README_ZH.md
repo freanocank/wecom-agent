@@ -43,6 +43,8 @@ $PY decrypt/macos/voice_transcribe.py
 
 用 `--media images`、`videos` 或 `all` 选择图片、视频或两者。HTML 加 `--single-file` 可将媒体嵌入同一文件，视频点击播放。可按发送人、日期、消息 ID 和单个文件大小筛选，聊天文字保持完整。自动关联本地可确认的图片和视频文件消息，其他原件可用 `--media-map` 按会话内的 `local_id` 指定。原有 `--with-media` 单独使用，包含普通文件、语音和表情。详见[本地读取与导出](docs/local-reading.md#choose-pictures-and-videos)。
 
+Windows 导出支持合并转发里的图片，最多展开 8 层。用 `--media images`、`--media all` 或 `--with-media` 即可。若只找到部分原图，HTML 会显示实际导出的张数，并在缺图处标出原因。详见[转发图片说明](docs/local-reading.md#forwarded-pictures-on-windows)。
+
 移动后的解密库与缓存可分别通过 `WECOM_DECRYPTED_DIR`、`WECOM_CACHE_DIR` 指定。
 
 ## 在线文档和表格
