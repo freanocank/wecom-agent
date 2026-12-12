@@ -7,7 +7,7 @@
 
 [Documentation](https://wecom-agent.readthedocs.io/en/latest/) | [English](README.md) | 中文
 
-WeCom Agent 支持在本机解密、检索和导出企业微信聊天记录及缓存媒体，也能通过企业微信官方 CLI 处理在线文档和表格。
+WeCom Agent 支持在企业授权范围内检索和导出聊天记录及缓存媒体，也能通过企业微信官方 CLI 处理在线文档和表格。本地工具包含数据库解密功能。
 
 本项目由第三方独立维护。处理企业数据前请确认[授权范围和数据用途](SECURITY.md)。
 

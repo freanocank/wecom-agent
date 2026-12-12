@@ -116,7 +116,7 @@ Multiple native accounts require an explicit selection. Invalid overrides fail i
 
 Both platform decryptors read a stable main/WAL pair, validate WAL checksums, salts and commit boundaries, and apply only committed frames before decrypting native wxSQLite3 pages. Partial ciphertext pages are rejected rather than padded. SQLite integrity checks cover ordinary tables; custom ICU FTS virtual tables and their shadows are excluded because the desktop tokenizer is unavailable in standard Python. Any key, snapshot or structural integrity failure preserves the previous decrypted output. Plain SQLite inputs use the same snapshot path. Local queries open databases in read-only mode.
 
-WeCom's wxSQLite3 AES-128 format has no page HMAC. WAL and b-tree checks detect transport/structural failures but do **not** authenticate arbitrary message contents. SQLCipher HMAC changes from wechat-decrypt are therefore not copied into this format.
+WeCom's wxSQLite3 AES-128 format has no page HMAC. WAL and b-tree checks detect transport/structural failures but do **not** authenticate arbitrary message contents. SQLCipher HMAC changes from WeChat Data Export are therefore not copied into this format.
 
 The macOS monitor watches main-file and WAL changes, persists a profile-scoped local LID cursor only after output succeeds, and includes messages inserted later with the same or an earlier send time. This assumes native monotonically assigned LIDs; use `--all` after restoring or rebuilding a database. A legacy timestamp-only state replays its final timestamp boundary once when migrating. Windows monitoring retains its existing timestamp behavior; the new bounded queries and conversation exports are shared on both platforms.
 
