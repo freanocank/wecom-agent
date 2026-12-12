@@ -9,17 +9,16 @@ from contextlib import nullcontext
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from urllib.parse import quote
-from uuid import uuid4
 
 try:
     from .local_io import atomic_output
     from .local_query import public_message
-    from .media_manifest import export_media, export_selected
+    from .media_manifest import asset_directory, export_selected
     from .media_selection import MediaSelection, load_media_map, media_markup
 except ImportError:
     from local_io import atomic_output
     from local_query import public_message
-    from media_manifest import export_media, export_selected
+    from media_manifest import asset_directory, export_selected
     from media_selection import MediaSelection, load_media_map, media_markup
 
 
@@ -30,11 +29,59 @@ def _markdown(value):
     return result
 
 
+def _notice(text, output_format):
+    if output_format == "html":
+        return "<div><small>" + html.escape(text) + "</small></div>\n"
+    return text + "\n\n"
+
+
+def _status_text(item):
+    reasons = {"size_limit": "超过大小上限", "no_mapping": "未指定原件",
+               "digest_mismatch": "原件校验失败"}
+    labels = {"excluded": "未选入", "not_found": "未找到本地原件", "ambiguous": "匹配到多个文件",
+              "missing": "未找到原件", "unsupported": "暂不支持此消息格式",
+              "unreadable": "无法读取原件", "encrypted_unsupported": "无法读取原件"}
+    return reasons.get(item["reason"]) or labels.get(item["status"], item["status"])
+
+
+def _render_attachments(entry, output_format, inline_root):
+    kind = entry["kind"]
+    items = entry.get("items") if entry["reason"] not in ("selection", "no_mapping") else None
+    if items and len(entry["files"]) < len(items):
+        yield _notice(f'转发图片已导出 {len(entry["files"])}/{len(items)} 张', output_format)
+    if items is None:
+        items = [entry]
+    for item in items:
+        for path in item["files"]:
+            url = quote(path, safe="/")
+            if output_format == "html":
+                if kind in ("image", "video"):
+                    yield from media_markup(kind, path, inline_root)
+                else:
+                    yield '<a download href="' + html.escape(url, quote=True) + '">' + html.escape(Path(path).name) + '</a>\n'
+            elif output_format == "markdown":
+                yield ("![本地图片]" if kind == "image" else "[本地附件]") + "(" + url + ")\n\n"
+            else:
+                yield "本地附件: " + path + "\n"
+        if item["status"] != "resolved":
+            if "child_path" in item:
+                position = ".".join(map(str, item["child_path"]))
+                yield _notice(f"子消息 {position} · {_status_text(item)}", output_format)
+            elif output_format == "html":
+                yield _notice(_status_text(item), output_format)
+            else:
+                yield f'[{item["status"]}: {item["reason"]}]\n'
+    for issue in entry.get("issues", ()):
+        position = ".".join(map(str, issue["child_path"]))
+        reason = "转发层数超过上限" if issue["reason"] == "forward_depth_limit" else "无法解析转发内容"
+        yield _notice(f"子消息 {position} · {reason}", output_format)
+
+
 def render(rows, output_format, title, entries, inline_root=None):
     media = {(e["message"]["table"], str(e["message"]["conversation_id"]), str(e["message"]["local_id"])): e
              for e in entries}
     if output_format == "html":
-        counts = Counter(e["kind"] for e in entries if e["status"] == "resolved")
+        counts = Counter(e["kind"] for e in entries for _ in e["files"])
         summary = f'{len(rows)} 条消息 · {counts["image"]} 张图片 · {counts["video"]} 段视频'
         yield ('<!doctype html><html lang="zh-CN"><meta charset="utf-8">'
                '<meta name="viewport" content="width=device-width,initial-scale=1">'
@@ -83,27 +130,7 @@ def render(rows, output_format, title, entries, inline_root=None):
         else:
             yield label + "\n" + row["content"] + "\n"
         if entry:
-            for path in entry["files"]:
-                url = quote(path, safe="/")
-                if output_format == "html":
-                    if entry["kind"] in ("image", "video"):
-                        yield from media_markup(entry["kind"], path, inline_root)
-                    else:
-                        yield '<a download href="' + html.escape(url, quote=True) + '">' + html.escape(Path(path).name) + '</a>\n'
-                elif output_format == "markdown":
-                    yield ("![本地图片]" if entry["kind"] == "image" else "[本地附件]") + "(" + url + ")\n\n"
-                else:
-                    yield "本地附件: " + path + "\n"
-            if entry["status"] != "resolved":
-                status = f"[{entry['status']}: {entry['reason']}]"
-                if output_format == "html":
-                    reason = {"size_limit": "超过大小上限", "no_mapping": "未指定原件"}.get(entry["reason"])
-                    label = {"excluded": "未选入", "not_found": "未找到本地原件", "ambiguous": "匹配到多个文件",
-                             "missing": "未找到原件", "unsupported": "暂不支持此消息格式",
-                             "unreadable": "无法读取原件", "encrypted_unsupported": "无法读取原件"}
-                    yield "<small>" + html.escape(reason or label.get(entry["status"], status)) + "</small>\n"
-                else:
-                    yield status + "\n"
+            yield from _render_attachments(entry, output_format, inline_root)
         yield "</article>\n" if output_format == "html" else "\n"
     if output_format == "html":
         yield "</html>\n"
@@ -147,18 +174,18 @@ def export_chat(store, database, conversation, output_path, *, days=None, output
     staging = TemporaryDirectory(prefix="wecom-export-") if selection.single_file else nullcontext()
     with staging as temporary:
         inline_root = Path(temporary) if temporary else None
-        directory = (inline_root or output_path.parent) / (output_path.stem + ".assets-" + uuid4().hex[:16])
+        directory = asset_directory((inline_root or output_path.parent) / output_path.name)
         complete = False
         try:
-            if selected:
-                manifest = export_selected(rows, database, cache_root, directory, selection, mapping)
-            else:
-                manifest = export_media(rows, database, cache_root, output_path, platform=store.platform) if with_media else None
+            manifest = None
+            if selected or with_media:
+                manifest = export_selected(rows, database, cache_root, directory, selection if selected else None,
+                                           mapping, platform=store.platform)
             result = _publish(rows, target, output_path, output_format, manifest, inline_root)
             complete = True
             return result
         finally:
-            if selected and not temporary and directory.is_dir() and (not complete or not any(directory.iterdir())):
+            if (selected or with_media) and not temporary and directory.is_dir() and (not complete or not any(directory.iterdir())):
                 shutil.rmtree(directory)
 
 
@@ -184,7 +211,8 @@ def _publish(rows, target, output_path, output_format, manifest, inline_root):
             "assets_directory": manifest["assets_directory"] if manifest_path else None,
             "single_file": bool(inline_root),
             "unmatched_mapping_count": manifest.get("unmatched_mapping_count", 0) if manifest else 0,
-            "media": dict(Counter(e["status"] for e in entries))}
+            "media": dict(Counter(e["status"] for e in entries)),
+            "media_items": dict(Counter(item["status"] for e in entries for item in e.get("items", [e])))}
 
 
 def export_all(store, output, *, days=None, chinese_headers=False):

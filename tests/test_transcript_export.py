@@ -157,7 +157,7 @@ class TranscriptExportTests(unittest.TestCase):
 
     def test_windows_forwarded_export_orders_images_and_reports_missing_items(self):
         self.path, _ = database(self.root, windows=True)
-        first_id = "1" * 32
+        first_id = hashlib.md5(PNG, usedforsecurity=False).hexdigest()
         indexed = self.cache / "Image" / "2026-12" / first_id / "indexed.png"
         indexed.parent.mkdir(parents=True)
         indexed.write_bytes(PNG)
@@ -184,12 +184,19 @@ class TranscriptExportTests(unittest.TestCase):
                 result = self.export("forwarded." + suffix, platform="windows", with_media=True)
                 entry, ordinary = self.manifest(result)["entries"]
                 self.assertEqual(entry["message"]["local_id"], 10)
+                self.assertEqual(entry["status"], "partial")
                 self.assertEqual(entry["reason"], "embedded_images_partially_resolved")
+                self.assertEqual(entry["issues"], [{"child_path": [2], "reason": "malformed_forward"}])
                 self.assertEqual([(item["child_path"], item["status"]) for item in entry["items"]],
                                  [([1], "resolved"), ([3, 1], "not_found"), ([3, 2], "unsupported"), ([3, 3], "resolved")])
                 self.assertEqual(entry["files"], [entry["items"][0]["files"][0], entry["items"][3]["files"][0]])
                 self.assertEqual([(self.out / f).read_bytes() for f in entry["files"]], [PNG, flat_body])
-                self.assertEqual(Path(result["out"]).read_text(encoding="utf-8").count(image_marker), 2)
+                rendered = Path(result["out"]).read_text(encoding="utf-8")
+                self.assertEqual(rendered.count(image_marker), 2)
+                self.assertIn("转发图片已导出 2/4 张", rendered)
+                self.assertIn("子消息 3.1 · 未找到本地原件", rendered)
+                self.assertIn("子消息 2 · 无法解析转发内容", rendered)
+                self.assertNotIn("private-remote-key", rendered)
                 self.assertEqual(ordinary["status"], "not_found")
 
     def test_windows_forwarded_text_does_not_export_avatar(self):
@@ -208,6 +215,8 @@ class TranscriptExportTests(unittest.TestCase):
         html = Path(result["out"]).read_text(encoding="utf-8")
         self.assertIn("转发的正文", html)
         self.assertNotIn("<img ", html)
+        self.assertNotIn("private-remote-key", html)
+        self.assertNotIn(url, html)
 
     def test_windows_forwarded_export_does_not_substitute_a_thumbnail(self):
         self.path, _ = database(self.root, windows=True)
@@ -220,9 +229,11 @@ class TranscriptExportTests(unittest.TestCase):
         indexed_thumbnail.write_bytes(PNG + b"thumbnail")
         image = pb((5, 14), (103, media_payload(image_id) + pb((4, len(PNG)))))
         add_message(self.path, 10, 4, pb((1, image)))
+        unsized = pb((5, 14), (103, media_payload(image_id)))
+        add_message(self.path, 11, 4, pb((1, unsized)))
         result = self.export(platform="windows", with_media=True)
         manifest = self.manifest(result)
-        self.assertEqual(manifest["entries"][0]["items"][0]["reason"], "resource_not_cached")
+        self.assertEqual([e["items"][0]["reason"] for e in manifest["entries"]], ["resource_not_cached"] * 2)
         self.assertIsNone(manifest["assets_directory"])
 
     def test_source_database_cannot_be_overwritten(self):

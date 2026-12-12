@@ -37,6 +37,8 @@ Conversation and message queries return structured JSON on both macOS and Window
 
 `media` accepts `none`, `images`, `videos` and `all`. Optional `media_start` and `media_end` take inclusive dates. `media_map` is the path to a local JSON file keyed by conversation-local message ID. These options affect the included assets only. The result reports counts and the actual paths, with no manifest or assets path in single-file mode. Use `with_media=true` separately for legacy files and voice. See [local reading](/local-reading#choose-pictures-and-videos).
 
+On Windows, `media="images"`, `media="all"` and `with_media=true` also cover [pictures in forwarded chats](/local-reading#forwarded-pictures-on-windows). Use the outer message's `local_id` for filters. Check `media.partial` for incomplete messages and `media_items` for counts by attachment status, including when `single_file=true`.
+
 ## Local document fallback
 
 | Tool | Purpose |

@@ -18,9 +18,11 @@ from datetime import datetime
 try:
     from .local_io import connect_readonly, quote_identifier, configure_stdio
     from .protobuf_fields import fields, ordered_fields, single_text
+    from .windows_forwards import parse_forward
 except ImportError:
     from local_io import connect_readonly, quote_identifier, configure_stdio
     from protobuf_fields import fields, ordered_fields, single_text
+    from windows_forwards import parse_forward
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 DEFAULT_DB = os.path.join(HERE, "decrypted", "Messages1", "Info.db")
@@ -293,6 +295,10 @@ def render(content_type, raw, platform="macos"):
         ct = int(content_type or 0)
     except (TypeError, ValueError):
         ct = 0
+    if platform == "windows" and ct == 4:
+        record = parse_forward(raw)
+        if record is not None:
+            return "\n".join(filter(None, map(decode_text, record.text))) or "[合并转发]"
     txt = decode_text(raw)
     media = WINDOWS_MEDIA if platform == "windows" else MEDIA
     cards = WINDOWS_CARDS if platform == "windows" else CARD_TYPES
