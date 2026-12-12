@@ -6,9 +6,11 @@ import time
 try:
     from . import export_wxwork as ex
     from .local_io import quote_identifier
+    from .media_selection import MediaSelection, add_media_options
 except ImportError:
     import export_wxwork as ex
     from local_io import quote_identifier
+    from media_selection import MediaSelection, add_media_options
 
 MAX_LIMIT = 2000
 
@@ -34,7 +36,10 @@ def parse_window(args, *, positional=None, export=False):
         parser.add_argument("--out", required=True)
         parser.add_argument("--format", choices=("txt", "markdown", "html", "json", "csv"))
         parser.add_argument("--with-media", action="store_true")
+        add_media_options(parser)
     options = parser.parse_args(args)
+    if export:
+        options.selection = MediaSelection.from_args(options)
     validate_window(getattr(options, "limit", None), getattr(options, "offset", 0), options.days)
     if positional and not getattr(options, positional).strip():
         raise ValueError(positional + " 不能为空")

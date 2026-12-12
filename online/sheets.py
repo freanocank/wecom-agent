@@ -114,6 +114,52 @@ def update_range(
     return doc_call("sheet_update_range_data", payload, runner=runner)
 
 
+def _read_target(docid, url, cli_version, runner):
+    if resolve_generation(cli_version=cli_version, runner=runner) != "current":
+        raise WecomCliCompatibilityError("Online sheet data reads require wecom-cli 1.1+.")
+    return current_target_payload(docid=docid, url=url)
+
+
+def get_workbook(docid=None, url=None, runner=None, cli_version=None):
+    """Read tab names, IDs, visibility and used ranges for the entire workbook."""
+    payload = _read_target(docid, url, cli_version, runner)
+    return call_json(["sheet", "workbook", "get"], payload, runner=runner)
+
+
+def get_version(docid=None, url=None, runner=None, cli_version=None):
+    payload = _read_target(docid, url, cli_version, runner)
+    return call_json(["sheet", "version", "get"], payload, runner=runner)
+
+
+def list_versions(docid=None, url=None, limit=20, cursor=None, runner=None, cli_version=None):
+    if type(limit) is not int or not 1 <= limit <= 50:
+        raise ValueError("limit must be an integer from 1 to 50.")
+    payload = _read_target(docid, url, cli_version, runner)
+    payload["limit"] = limit
+    if cursor:
+        payload["cursor"] = cursor
+    return call_json(["sheet", "version", "list"], payload, runner=runner)
+
+
+def get_cells(
+    sheet_id, cell_range, docid=None, url=None, include=None, csv=False, runner=None, cli_version=None,
+):
+    """Read a bounded area, preserving the CLI's actual_range and truncated flags."""
+    if not sheet_id.strip() or not cell_range.strip():
+        raise ValueError("sheet_id and an explicit A1 cell_range are required.")
+    if include and (not isinstance(include, list) or any(i not in ("formula", "style") for i in include)):
+        raise ValueError("include must be a list of formula or style.")
+    if csv and include:
+        raise ValueError("csv and include cannot be used together.")
+    payload = _read_target(docid, url, cli_version, runner)
+    payload.update({"sheet": sheet_id, "range": cell_range})
+    if include:
+        payload["include"] = include
+    if csv:
+        payload["csv"] = True
+    return call_json(["sheet", "cells", "get"], payload, runner=runner)
+
+
 def get_range(
     docid=None,
     url=None,
@@ -123,15 +169,12 @@ def get_range(
     runner=None,
     cli_version=None,
 ):
-    generation = resolve_generation(cli_version=cli_version, runner=runner)
-    if generation != "current":
-        raise WecomCliCompatibilityError("sheet ranges get requires wecom-cli 1.1+.")
-    payload = current_target_payload(docid=docid, url=url)
-    payload.update({"sheet_id": sheet_id, "mode": mode})
-    if mode == "default":
-        if not cell_range:
-            raise ValueError("cell_range is required when mode='default'.")
-        payload["range"] = cell_range
+    if mode not in ("default", "csv"):
+        raise ValueError("mode must be default or csv.")
+    if not sheet_id.strip() or not cell_range.strip():
+        raise ValueError("sheet_id and an explicit A1 cell_range are required.")
+    payload = _read_target(docid, url, cli_version, runner)
+    payload.update({"sheet_id": sheet_id, "mode": mode, "range": cell_range})
     return call_json(["sheet", "ranges", "get"], payload, runner=runner)
 
 

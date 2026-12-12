@@ -16,7 +16,7 @@ description: Local read and export tools and confirmation-gated online tools exp
 | `wecom_members` | List participants for a matched conversation |
 | `wecom_search` | Full-text search across locally exported messages |
 | `wecom_read_chat` | Read full message bodies from a uniquely selected conversation |
-| `wecom_export_chat` | Export a local transcript with optional per-message media manifest |
+| `wecom_export_chat` | Export a local transcript with optional pictures and videos, as individual assets or one HTML file |
 | `wecom_stats` | Summarize local message, sender, conversation, type, and time distributions |
 | `wecom_todo` | Read locally available todo records |
 | `wecom_calendar` | Read locally available calendar records |
@@ -25,7 +25,17 @@ description: Local read and export tools and confirmation-gated online tools exp
 
 Conversation and message queries return structured JSON on both macOS and Windows. `wecom_conversations(limit=100, offset=0)`, `wecom_search(keyword, days=None, limit=50, offset=0)` and `wecom_read_chat(conversation, days=None, limit=50, offset=0)` include totals and `next_offset`. Limits must be integers from 1 to 2000; offsets are nonnegative; optional days are positive. Message bodies are complete. Use the returned conversation ID to resolve duplicate names.
 
-`wecom_export_chat(conversation, out, days=None, with_media=False)` infers TXT/Markdown/HTML/JSON/CSV from the output extension. It writes only local files. With media enabled, it returns the sidecar path, unique asset directory and counts by resolution status. See [local reading](/local-reading) for the resource schema and supported media profiles.
+`wecom_export_chat` infers TXT, Markdown, HTML, JSON or CSV from the output extension and writes only local files. To include pictures and videos from one sender in a self-contained transcript, pass the following arguments.
+
+```json
+{
+  "conversation": "101", "out": "chat.html", "days": 7,
+  "media": "all", "single_file": true, "media_senders": ["陈宁"],
+  "media_ids": ["22", "23"], "media_max_mb": 20
+}
+```
+
+`media` accepts `none`, `images`, `videos` and `all`. Optional `media_start` and `media_end` take inclusive dates. `media_map` is the path to a local JSON file keyed by conversation-local message ID. These options affect the included assets only. The result reports counts and the actual paths, with no manifest or assets path in single-file mode. Use `with_media=true` separately for legacy files and voice. See [local reading](/local-reading#choose-pictures-and-videos).
 
 ## Local document fallback
 
@@ -40,14 +50,20 @@ Fallback results may be stale compared with the online document.
 
 | Tool | Operation | Confirmation |
 |---|---|---|
+| `wecom_doc_search` | [Search accessible documents](/online-documents) by keywords, type, creator, visitor and time. Pass native arrays and reuse the same filters with each cursor. | Not required |
 | `wecom_doc_create` | Create a normal document | Required |
 | `wecom_doc_read` | Read the latest normal-document body on CLI `1.1+` | Not required |
 | `wecom_doc_write_markdown` | Replace normal document content with Markdown | Required |
-| `wecom_smartpage_create` | Create a smart page; current CLI requires empty `pages_json` | Required |
+| `wecom_smartpage_read` | Get a smart-page outline, then specify a returned `page_id` for the full page. Large bodies are read from temporary files automatically. | Not required |
+| `wecom_smartpage_create` | Create a smart page. Current CLI requires empty `pages_json`. | Required |
 | `wecom_smartpage_import` | Import a local Markdown file as a smart page on CLI `1.1+` | Required |
 | `wecom_sheet_create` | Create an online sheet | Required |
 | `wecom_sheet_info` | Read sheet structure | Not required |
-| `wecom_sheet_get_range` | Read a cell range in `default` mode on CLI `1.1+`. The wrapper omits the range in `csv` mode. | Not required |
+| `wecom_sheet_workbook` | List tabs with IDs, names, visibility and used ranges | Not required |
+| `wecom_sheet_get_cells` | Read an A1 area with optional formulas and styles or CSV values | Not required |
+| `wecom_sheet_version` | Get the current workbook version | Not required |
+| `wecom_sheet_versions` | Page through workbook versions, newest first | Not required |
+| `wecom_sheet_get_range` | Pass an explicit A1 range in both `default` and `csv` mode | Not required |
 | `wecom_sheet_add_sub` | Add a subsheet | Required |
 | `wecom_sheet_delete_sub` | Delete a subsheet | Required |
 | `wecom_sheet_append_row` | Append one row | Required |
@@ -65,7 +81,9 @@ These MCP tools route to the legacy flat commands or the current nested `smartsh
 | `wecom_smartsheet_update_sheet` | Rename a child sheet | Required |
 | `wecom_smartsheet_delete_sheet` | Delete a child sheet | Required |
 | `wecom_smartsheet_fields` | Read fields | Not required |
-| `wecom_smartsheet_records` | Read records on CLI `1.1+` with cursor or offset pagination | Not required |
+| `wecom_smartsheet_views` | Page through views of one child sheet | Not required |
+| `wecom_smartsheet_records` | Select fields, view, filter and sort order with cursor or offset pagination | Not required |
+| `wecom_smartsheet_download_attachment` | Download one requested file-column attachment into a private temporary directory and verify its size | Not required |
 | `wecom_smartsheet_add_fields` | Add fields | Required |
 | `wecom_smartsheet_update_fields` | Update fields | Required |
 | `wecom_smartsheet_delete_fields` | Delete fields | Required |
@@ -88,3 +106,5 @@ If the Codex session already exposes `wecom` tools, call them directly. For a ne
 ## JSON inputs
 
 Complex MCP inputs such as sheet rows, pages, fields, records, and record IDs are accepted as JSON strings. Invalid JSON is rejected before the online call. Review the corresponding Python function in the [API reference](/api-reference) for the underlying payload shape.
+
+For the read tools, pass `include`, `field_ids`, `field_titles` and `sort` as native arrays and `filter_spec` as an object. See [online sheets](/online-sheets) and [smart sheets](/smart-sheets) for examples. Refresh the MCP connection after installing a new server version so the client discovers the updated tool schemas.

@@ -1,11 +1,11 @@
 ---
 title: Online Documents
-description: Create, read, and replace WeCom document content across supported CLI generations.
+description: Search WeCom documents, navigate smart pages, read content and manage documents.
 ---
 
 # Online Documents
 
-The `online.docs` module translates normal-document operations across legacy CLI `0.1.x` and the current `1.1+` nested command model. Current releases support latest-body reads plus smart-page creation and Markdown import. Structured legacy smart-page payloads remain available only on `0.1.x`.
+The `online.docs` module supports the legacy CLI `0.1.x` and the current `1.1+` nested command model. On current releases, check `method_help` for `doc search`, `doc contents get` and `smartpage pages get`. Structured legacy smart-page payloads remain available only on `0.1.x`.
 
 ## Authenticate and inspect support
 
@@ -17,6 +17,44 @@ python3 -m online.selfcheck
 ```
 
 An authenticated session can still lack an API category. Treat an enterprise permission error as a capability boundary instead of retrying the same command.
+
+## Find an online document
+
+Use `wecom_doc_search` in MCP or `search_documents` in Python. Each call requests one page of results accessible to the caller. The service may omit `docs` when there are no matches.
+
+```python
+from online.docs import search_documents
+
+query = dict(keywords=["LQA weekly", "LQA 周报"], doc_types=["doc", "smartpage"],
+             search_scope="title", sort_by="modify_time", limit=10)
+matches = search_documents(**query)
+for item in matches.get("docs", []):
+    print(item["doc_type"], item["doc_name"], item["docid"])
+if matches.get("has_more") and matches.get("next_cursor"):
+    next_page = search_documents(**query, cursor=matches["next_cursor"])
+```
+
+- Pass up to 20 alternative terms or phrases. Use `keywords=[]` only with a type, user or time filter. The wrapper rejects an unfiltered empty search.
+- Choose `title`, `content` or the default `title_content`. Sort by `best_match`, `create_time` or `modify_time`. The page size is 1 to 100.
+- `doc_types` accepts `doc`, `sheet`, `smartsheet`, `smartpage`, `collect`, `ppt`, `mind`, `flow`, `journal` and `pdf`. Search coverage extends beyond the types whose bodies the wrappers can read.
+- Supply up to 50 IDs per list in `creator_userids` and `visitor_userids`. The fields `created_after`, `created_before`, `opened_after` and `opened_before` use `YYYY-MM-DD HH:MM:SS`.
+
+Check the returned document type, title, creator and URL before choosing a result. Consult the [official search guide](https://github.com/WecomTeam/wecom-cli/blob/main/skills/wecomcli-doc-manage/SKILL.md) for filter semantics.
+
+## Read a smart page
+
+Use `wecom_smartpage_read` in MCP or `read_smartpage` in Python. Supply the document ID or its editable or published WeCom smart-page URL. First inspect the outline, then select a page using its actual `page_id`. The flat list uses `parent_id` to indicate hierarchy.
+
+```python
+from online.docs import read_smartpage
+
+tree = read_smartpage(docid="SMARTPAGE_ID")
+for page in tree.get("pages", []):
+    print(page["page_id"], page.get("parent_id"), page.get("page_title"))
+body = read_smartpage(docid="SMARTPAGE_ID", page_id="PAGE_ID_FROM_OUTLINE")
+```
+
+The default is Markdown. The CLI 1.3.5 request schema also lists `text`, `block` and `xml`. For [large pages](https://github.com/WecomTeam/wecom-cli/blob/main/skills/wecomcli-smartpage/references/smartpage-edit.md) the CLI can save content to disk. The wrapper checks that the file belongs to the current request, returns its UTF-8 text in `content_file_inner`, drops the temporary path and cleans up the directory. Follow embedded links separately to read [smart sheets](/smart-sheets).
 
 ## Create a normal document
 

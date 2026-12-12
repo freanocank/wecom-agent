@@ -11,7 +11,6 @@ from pathlib import Path
 from online import meeting_collector
 from online.wecom_cli import WecomCliError
 
-
 NOW = datetime(2026, 11, 26, 4, tzinfo=timezone.utc)
 
 

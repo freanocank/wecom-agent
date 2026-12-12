@@ -138,6 +138,27 @@ create_document(name, confirmed=False, runner=None, cli_version=None)
 
 Creates a normal document through legacy `doc create_doc` or current `doc create`.
 
+### `search_documents`
+
+```python
+search_documents(
+    keywords, *, search_scope="title_content", doc_types=None,
+    creator_userids=None, visitor_userids=None, created_after=None, created_before=None,
+    opened_after=None, opened_before=None, sort_by="best_match", limit=10,
+    cursor=None, runner=None, cli_version=None,
+)
+```
+
+Returns one page from `doc search`. Supply up to 20 keyword alternatives or an empty list with a filter. See [document search and pagination](/online-documents) for accepted values.
+
+### `read_smartpage`
+
+```python
+read_smartpage(docid=None, url=None, page_id=None, content_type="markdown", runner=None, cli_version=None)
+```
+
+Reads the outline or one selected page through `smartpage pages get`. Choose one of `docid` and `url`. A large single-page response is returned inline under `content_file_inner` after checking the file path. Both document search and smart-page reading require a current CLI with the corresponding method.
+
 ### `read_document`
 
 ```python
@@ -249,7 +270,18 @@ get_range(
 )
 ```
 
-Reads current online sheet cells through `sheet ranges get`. This requires CLI `1.1+`; `cell_range` is required for the default structured mode.
+Reads current online sheet cells through `sheet ranges get`. CLI `1.1+`, a sheet ID and an explicit A1 range are required for both structured and CSV modes.
+
+### Workbook, cells and version history
+
+```python
+get_workbook(docid=None, url=None, runner=None, cli_version=None)
+get_cells(sheet_id, cell_range, docid=None, url=None, include=None, csv=False, runner=None, cli_version=None)
+get_version(docid=None, url=None, runner=None, cli_version=None)
+list_versions(docid=None, url=None, limit=20, cursor=None, runner=None, cli_version=None)
+```
+
+These helpers call the discovered `sheet workbook get`, `sheet cells get` and read-only `sheet version` methods. See [online sheets](/online-sheets) for response and pagination details.
 
 ### `add_subsheet`
 
@@ -501,6 +533,15 @@ get_records(
 ```
 
 Reads one page of smart-sheet records through CLI `1.1+`. Legacy CLI releases raise `WecomCliCompatibilityError` before execution.
+
+### Views and individual file downloads
+
+```python
+get_views(docid=None, url=None, sheet_id="", limit=100, cursor=None, runner=None, cli_version=None)
+download_attachment(file_url, runner=None, cli_version=None)
+```
+
+Use the selected view's ID with `get_records`. Pass the exact `fileUrl` of one requested file-column attachment to obtain a checked temporary `file_path` and `size` in bytes. See [smart sheets](/smart-sheets).
 
 ## Local file utilities
 

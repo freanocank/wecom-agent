@@ -30,7 +30,23 @@ data = get_range(
 )
 ```
 
-This requires CLI `1.1+` and calls `sheet ranges get`. Use `mode="csv"` for a CSV response; `cell_range` is required in the default structured mode.
+This requires CLI `1.1+` and calls `sheet ranges get`. Both `mode="default"` and `mode="csv"` now forward the explicit `cell_range`. Older wrappers silently dropped it for CSV. If you previously passed an empty range for CSV, identify the used area first and supply it explicitly.
+
+## Check formulas, ranges and versions
+
+```python
+from online.sheets import get_workbook, get_cells, get_version, list_versions
+
+tabs = get_workbook(docid="DOC_ID")
+sample = get_cells("SHEET_ID", "A1:D20", docid="DOC_ID", include=["formula", "style"])
+values = get_cells("SHEET_ID", "A1:D20", docid="DOC_ID", csv=True)
+current = get_version(docid="DOC_ID")
+history = list_versions(docid="DOC_ID", limit=20)
+```
+
+Use the returned tab IDs and used ranges. Inspect formulas before editing a column. CSV returns `csv_data` and cannot be combined with `include`. Check `actual_range` and `truncated` before aggregating. Split oversized reads into smaller ranges. Versions apply to the entire workbook. For older entries pass `next_cursor` as `cursor`, up to 50 entries per page. These tools only read version information.
+
+See the official [cell read guide](https://github.com/WecomTeam/wecom-cli/blob/main/skills/wecomcli-sheet/references/sheet-read-data.md) and [workbook history guide](https://github.com/WecomTeam/wecom-cli/blob/main/skills/wecomcli-sheet/references/sheet-history.md).
 
 ## Add and remove a subsheet
 
@@ -82,7 +98,7 @@ values = [
     {
         "type": "link",
         "text": "Repository",
-        "url": "https://github.com/tzwkb/wecom-agent",
+        "url": "https://github.com/freanocank/wecom-agent",
     },
 ]
 ```

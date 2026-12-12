@@ -11,7 +11,7 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
 
-from local_fixtures import PNG, add_message, database, media_payload
+from local_fixtures import PNG, add_message, database, media_payload, own_test_files
 
 from decrypt.local_io import connect_readonly
 from decrypt.local_query import MessageStore
@@ -40,6 +40,7 @@ class PlatformTests(unittest.TestCase):
                     conn.execute(statement)
         self.cache = self.root / "Cache"
         self.cache.mkdir()
+        own_test_files(self.cache)
         source = self.cache / "Image" / "2026-10" / ("a" * 32) / "image.png"
         source.parent.mkdir(parents=True)
         source.write_bytes(PNG)
@@ -48,6 +49,19 @@ class PlatformTests(unittest.TestCase):
     def decrypt(self, name, key):
         path = self.root / name
         return connect_readonly(path) if path.exists() else None
+
+    def test_same_owner_can_switch_between_two_local_windows_accounts(self):
+        for name in ("first", "second"):
+            path, _ = database(self.root / name, windows=True)
+            add_message(path, 20, 0, f"example-{name}")
+            own_test_files(path.parent, path)
+        for name in ("first", "second", "first"):
+            with patch.dict(os.environ, {"WECOM_DATA_DIR": str(self.root / name)}):
+                path = Path(win._data_dir()) / "message.db"
+                with contextlib.closing(connect_readonly(path)) as conn:
+                    store = MessageStore(conn, platform="windows", conversations={"101": "Example"})
+                    rows = store.search("example-")["messages"]
+                    self.assertEqual([row["content"] for row in rows], [f"example-{name}"])
 
     def test_windows_all_local_tools_return_structured_results(self):
         commands = [("contacts", []), ("conversations", ["--limit", "1"]), ("members", ["101"]),
@@ -76,6 +90,8 @@ class PlatformTests(unittest.TestCase):
             conn.execute("PRAGMA journal_mode=WAL")
             conn.execute("INSERT INTO message_table VALUES (20,2000,'101',11,0,1,'WAL消息')")
             conn.commit()
+            (self.root / "dec").mkdir()
+            own_test_files(self.root, self.path, self.root / "dec")
             shared = win.read_shared if os.name == "nt" else lambda path: Path(path).read_bytes()
             with patch.object(win, "DEC", str(self.root / "dec")), patch.dict(os.environ, {"WECOM_DATA_DIR": str(self.root)}), patch.object(win, "read_shared", side_effect=shared), contextlib.closing(win.decrypt_db("message.db", b"key")) as snapshot:
                 self.assertEqual(snapshot.execute("SELECT content FROM message_table WHERE message_id=20").fetchone()[0], "WAL消息")

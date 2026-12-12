@@ -1,12 +1,16 @@
 """Thin wrapper around WecomTeam wecom-cli."""
 
 import json
+import os
 import re
 import subprocess
+from pathlib import Path
 from urllib.parse import urlparse
 
 CURRENT_CLI_MIN = (1, 1, 0)
 WECOM_DOC_HOSTS = {"doc.weixin.qq.com", "page.weixin.qq.com"}
+# CLI 1.3 pins /tmp on Unix, ignoring TMPDIR (e.g. /var/folders on macOS).
+CLI_TEMP_DIR = "/tmp" if os.name == "posix" else None
 
 
 class WecomCliError(RuntimeError):
@@ -114,6 +118,31 @@ def call_json(args, payload=None, runner=None):
     return call(list(args), payload)
 
 
+def file_response(root, args, payload, runner=None):
+    """Keep response JSON separate from files on both CLI 1.2 and 1.3."""
+    files = root / "files"
+    files.mkdir(mode=0o700)
+    metadata = root / "response.json"
+    flags = ["--output-dir", str(files), "--output", str(metadata)]
+    result = call_json([*args, *flags], payload, runner=runner)
+    if metadata.is_symlink():
+        raise ValueError("Unexpected CLI response path.")
+    if metadata.is_file():
+        result = json.loads(checked_output_file(root, str(metadata)).read_text(encoding="utf-8"))
+        metadata.unlink()
+    return result, files
+
+
+def checked_output_file(files, path):
+    """Only accept regular files created in this invocation's private directory."""
+    if not isinstance(path, str) or not path:
+        raise ValueError("Missing CLI output path.")
+    saved = files / Path(path)
+    if saved.is_symlink() or saved.resolve().parent != files or not saved.is_file() or saved.stat().st_nlink != 1:
+        raise ValueError("Missing or unexpected file in CLI output directory.")
+    return saved
+
+
 def doc_call(command, payload=None, runner=None):
     return call_json(["doc", command], payload, runner=runner)
 
@@ -140,9 +169,10 @@ def doc_command_supported(command, runner=None):
 
 
 def service_available(service, runner=None):
+    """Probe help for a service or a space-separated method path, without a business request."""
     call = runner or run_text
     try:
-        call([service, "--help"])
+        call([*service.split(), "--help"])
     except WecomCliError:
         return False
     return True

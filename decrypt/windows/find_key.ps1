@@ -1,13 +1,13 @@
-# 企业微信 Windows 版 · key 提取 (PowerShell + 内嵌 C#, 免装 Python)
-# 扫 WXWork.exe 进程可写私有内存, 找 16 字节 wxSQLite3 key。
-# 校验算法 = Mac wxwork_crypto.quick_verify 的移植 (针对 message.db 页1)。
-# 常量(由 Mac 端算出, 见 windows/NOTES.md):
-#   FRAG   = page1[16:24]                  10 00 02 02 00 40 20 20
-#   CIPHER = page1[8:16]+page1[24:32]      e0a5c9b8d5fcac64 f9d9a69aaaca806b
-#   IV     = generate_initial_vector(1)    20d7420f9c37a35dca6fe92a1c6999a9
-#   后缀 SUF = 01000000 + "sAlT"(73416c54) 接在候选 key 后做 md5
-# 用法(我从 Mac 经 SSH): powershell -ExecutionPolicy Bypass -File find_key.ps1
-$ErrorActionPreference = 'Continue'
+﻿# Restricted Windows entry. Never print material from this script in a terminal.
+$ErrorActionPreference = 'Stop'
+if ($MyInvocation.ScriptName -ne (Join-Path $PSScriptRoot 'run.ps1')) {
+    throw 'Direct invocation is disabled. Use the authorized application entry point.'
+}
+if (-not $env:WECOM_DATA_DIR) { throw 'Select one authorized WECOM_DATA_DIR.' }
+$policy = Join-Path $PSScriptRoot 'scope.ps1'
+& $policy -DataPath $env:WECOM_DATA_DIR -Live
+$mdb = Join-Path $env:WECOM_DATA_DIR 'message.db'
+& $policy -DataPath $mdb -Live
 
 $cs = @'
 using System;
@@ -20,10 +20,6 @@ public class KeyScan {
     [DllImport("kernel32.dll")] static extern bool CloseHandle(IntPtr h);
     [DllImport("kernel32.dll", SetLastError=true)] static extern long VirtualQueryEx(IntPtr h, IntPtr addr, out MBI mbi, uint len);
     [DllImport("kernel32.dll", SetLastError=true)] static extern bool ReadProcessMemory(IntPtr h, IntPtr addr, byte[] buf, IntPtr size, out IntPtr read);
-    [DllImport("advapi32.dll", SetLastError=true)] static extern bool OpenProcessToken(IntPtr h, uint acc, out IntPtr tok);
-    [DllImport("advapi32.dll", SetLastError=true)] static extern bool LookupPrivilegeValue(string s, string n, out long luid);
-    [DllImport("advapi32.dll", SetLastError=true)] static extern bool AdjustTokenPrivileges(IntPtr tok, bool dis, ref TP newp, uint len, IntPtr prev, IntPtr ret);
-    [DllImport("kernel32.dll")] static extern IntPtr GetCurrentProcess();
 
     [StructLayout(LayoutKind.Sequential)] struct MBI {
         public IntPtr BaseAddress, AllocationBase;
@@ -31,7 +27,6 @@ public class KeyScan {
         public IntPtr RegionSize;
         public uint State, Protect, Type, __a2;
     }
-    [StructLayout(LayoutKind.Sequential)] struct TP { public uint Count; public long Luid; public uint Attr; }
 
     const uint MEM_COMMIT=0x1000, MEM_PRIVATE=0x20000;
     const uint PAGE_RW=0x04, PAGE_WC=0x08, PAGE_GUARD=0x100, PAGE_NOACCESS=0x01;
@@ -39,13 +34,6 @@ public class KeyScan {
     static byte[] FRAG, CIPHER, IV, SUF;
     static MD5 md5 = MD5.Create();
     static Aes AES;
-
-    public static void EnableDebug() {
-        IntPtr tok; if (!OpenProcessToken(GetCurrentProcess(), 0x20|0x08, out tok)) return;
-        long luid; if (!LookupPrivilegeValue(null, "SeDebugPrivilege", out luid)) return;
-        TP tp = new TP(); tp.Count=1; tp.Luid=luid; tp.Attr=0x2; // SE_PRIVILEGE_ENABLED
-        AdjustTokenPrivileges(tok, false, ref tp, 0, IntPtr.Zero, IntPtr.Zero);
-    }
 
     static int PC(ulong x){ int c=0; while(x!=0){ x&=x-1; c++; } return c; }
 
@@ -110,43 +98,29 @@ public class KeyScan {
 }
 '@
 Add-Type -TypeDefinition $cs -Language CSharp
-
-[KeyScan]::EnableDebug()
-
-# 动态读当前 message.db 页1 算校验靶(FRAG/CIPHER), 避免硬编码过期
-$mdb = $null
-foreach ($ud in (Get-ChildItem "C:\Users" -Directory -ErrorAction SilentlyContinue)) {
-    $wx = Join-Path $ud.FullName "Documents\WXWork"
-    if (-not (Test-Path $wx)) { continue }
-    foreach ($f in (Get-ChildItem $wx -Filter message.db -Recurse -Depth 3 -ErrorAction SilentlyContinue)) {
-        if ($f.FullName -match "\\Backup\\") { continue }
-        if (-not $mdb -or $f.Length -gt (Get-Item $mdb).Length) { $mdb = $f.FullName }
-    }
-}
-if (-not $mdb) { "NO_MESSAGE_DB"; exit }
 $h = New-Object byte[] 96
 $fsr = [System.IO.File]::Open($mdb,"Open","Read","ReadWrite"); $fsr.Read($h,0,96) | Out-Null; $fsr.Close()
 $FRAG   = $h[16..23]
 $CIPHER = $h[8..15] + $h[24..31]
 $IV     = [byte[]](0x20,0xd7,0x42,0x0f,0x9c,0x37,0xa3,0x5d,0xca,0x6f,0xe9,0x2a,0x1c,0x69,0x99,0xa9)
 
-$procs = Get-Process -Name WXWork -ErrorAction SilentlyContinue | Sort-Object WorkingSet64 -Descending
+$procs = Get-Process -Name WXWork -ErrorAction SilentlyContinue
 if (-not $procs) { "NO_WXWORK_PROCESS"; exit }
-"WXWork 进程: " + (($procs | ForEach-Object { "$($_.Id)($([math]::Round($_.WorkingSet64/1MB))MB)" }) -join ' ')
-
+# Refuse the whole request if any candidate belongs to a different session or owner.
+foreach ($p in $procs) {
+    & $policy -DataPath $mdb -SubjectId $p.Id -Live
+}
 $all = @()
 foreach ($p in $procs) {
+    & $policy -DataPath $mdb -SubjectId $p.Id -Live
     $mb = 0
     try { $keys = [KeyScan]::Run($p.Id, $FRAG, $CIPHER, $IV, [ref]$mb) }
-    catch { "PID $($p.Id) 失败: $($_.Exception.Message)"; continue }
-    "PID $($p.Id): 扫 ${mb}MB, 命中 $($keys.Count)"
+    catch { throw 'Local access failed.' }
     $all += $keys
     if ($keys.Count -gt 0) { break }   # 找到就停
 }
 $all = $all | Select-Object -Unique
-if ($all.Count -gt 0) {
-    "FOUND_KEYS:"
-    $all | ForEach-Object { "KEY=$_" }
-} else {
-    "NO_KEY_FOUND"
+if (@($all).Count -ne 1) {
+    throw 'No unique matching account. Stopping.'
 }
+$all | ForEach-Object { "KEY=$_" }
