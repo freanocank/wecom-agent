@@ -9,8 +9,7 @@
   stats          统计(发言排行/会话排行/类型/按小时/按天)
   todo           待办
 
-用法: python wecom_win.py <key_hex> <子命令> [参数]
-key 由 find_key.ps1 扫内存抓到。Windows 专属: CreateFileW 共享读(企微开着也能读)。
+凭据不得传入命令行。仅在当前 Windows 用户有权访问的指定账号目录内操作。
 """
 import ctypes
 import glob
@@ -32,6 +31,7 @@ from local_files import open_files, print_files
 from local_io import connect_readonly, configure_stdio
 from local_query import MessageStore, parse_window, print_messages
 from transcript_export import export_chat
+from scope import require_scope
 
 OUT = os.path.join(_H, "export")
 DEC = os.environ.get("WECOM_DECRYPTED_DIR") or os.path.join(OUT, "dec")
@@ -75,24 +75,26 @@ def read_shared(path):
 
 def _data_dir():
     configured = os.environ.get("WECOM_DATA_DIR")
-    if configured:
-        if os.path.isfile(os.path.join(configured, "message.db")):
-            return configured
+    if not configured:
+        sys.exit("请明确选择已获授权的 WECOM_DATA_DIR。")
+    require_scope(configured)
+    if not os.path.isfile(os.path.join(configured, "message.db")):
         sys.exit("WECOM_DATA_DIR 指定的目录缺少 message.db")
-    m = glob.glob(os.path.join(os.path.expanduser("~"), "Documents", "WXWork", "*", "Data", "message.db"))
-    if not m:
-        sys.exit("没找到 message.db (企业微信装了吗/登录了吗?)")
-    if len(m) > 1:
-        sys.exit("发现多个企业微信账号；请用 WECOM_DATA_DIR 指定要读取的 Data 目录")
-    return os.path.dirname(m[0])
+    return configured
 
 
 def decrypt_db(name, key):
+    if os.path.basename(name) != name or not name.endswith(".db"):
+        raise ValueError("Invalid database name")
     src = os.path.join(_data_dir(), name)
     if not os.path.exists(src):
         return None
+    require_scope(src)
     os.makedirs(DEC, exist_ok=True)
+    require_scope(DEC)
     dec = os.path.join(DEC, name)
+    if os.path.lexists(dec):
+        require_scope(dec)
     decrypt_database(src, dec, key, reader=read_shared)
     con = connect_readonly(dec)
     con.text_factory = lambda b: b.decode("utf-8", "replace") if isinstance(b, bytes) else b
@@ -242,7 +244,8 @@ def cmd_export(key, args, js=False):
     try:
         result = export_chat(store, os.path.join(DEC, "message.db"), options.conversation,
                              options.out, days=options.days, output_format=options.format,
-                             with_media=options.with_media, cache_root=_cache("") if options.with_media else None)
+                             with_media=options.with_media, selection=options.selection, media_map=options.media_map,
+                             cache_root=_cache("") if options.with_media or options.media in ("all", "images", "videos") else None)
     finally:
         store.conn.close()
     if js:
@@ -329,7 +332,10 @@ def cmd_members(key, args, js=False):
 
 
 def _cache(sub):
-    return os.path.join(os.environ.get("WECOM_CACHE_DIR") or os.path.join(os.path.dirname(_data_dir()), "Cache"), sub)
+    root = os.environ.get("WECOM_CACHE_DIR") or os.path.join(os.path.dirname(_data_dir()), "Cache")
+    if os.path.exists(root):
+        require_scope(root)
+    return os.path.join(root, sub)
 
 
 def cmd_calendar(key, args, js=False):
@@ -440,18 +446,18 @@ CMDS = {"read": cmd_read, "contacts": cmd_contacts, "conversations": cmd_convers
 
 def main():
     configure_stdio()
-    if len(sys.argv) < 3 or sys.argv[2] not in CMDS:
+    if len(sys.argv) < 2 or sys.argv[1] not in CMDS or sys.stdin.isatty():
         print(__doc__)
         print("子命令:", ", ".join(CMDS))
         sys.exit(1)
-    key = bytes.fromhex(sys.argv[1].strip())
+    key = bytes.fromhex(sys.stdin.readline(128).strip())
     if len(key) != 16:
         sys.exit("key 必须 16 字节(32 hex)")
-    args = [a for a in sys.argv[3:] if a != "--json"]
+    args = [a for a in sys.argv[2:] if a != "--json"]
     try:
-        command = CMDS[sys.argv[2]]
-        if "--json" in sys.argv[3:]:
-            if sys.argv[2] not in ("contacts", "conversations", "members", "search", "chat", "export", "stats", "todo", "calendar", "media", "openfile"):
+        command = CMDS[sys.argv[1]]
+        if "--json" in sys.argv[2:]:
+            if sys.argv[1] not in ("contacts", "conversations", "members", "search", "chat", "export", "stats", "todo", "calendar", "media", "openfile"):
                 sys.exit("此子命令暂不支持 --json")
             result = command(key, args, js=True)
             print(json.dumps(result, ensure_ascii=False, indent=2, default=str))

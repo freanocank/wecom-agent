@@ -7,6 +7,16 @@ description: Understand the breaking command-model change and the repository's v
 
 The official CLI changed its command and authentication model in `1.1.0`. The original migration was checked with `1.2.0`. For current releases and command references, see the official [changelog](https://github.com/WecomTeam/wecom-cli/blob/main/CHANGELOG.md), [skills index](https://github.com/WecomTeam/wecom-cli/blob/main/docs/skills.md), and [npm package](https://www.npmjs.com/package/@wecom/cli).
 
+## CLI 1.3.5 and dynamic method discovery
+
+The [official shared skill](https://github.com/WecomTeam/wecom-cli/blob/main/skills/wecomcli-shared/SKILL.md) specifies a minimum of `1.2.1`. The local self-check reports this threshold separately from the `1.1.0` command-model boundary. It recommends an upgrade on older versions while preserving legacy command routing. It never installs software.
+
+On 2026-12-12, CLI 1.2.0 and 1.3.5 both exposed the workbook, cell, version, view, record and attachment methods in this environment. The checks used method help and local `--dry-run` validation. Use `python3 -m online.selfcheck` to check `method_help` on another installation. These checks cannot verify access to a specific document. The [1.3.5 changelog](https://github.com/WecomTeam/wecom-cli/blob/main/CHANGELOG.md) covers the separate `wecom-cli doctor` diagnostic and cleanup of incomplete downloads.
+
+On macOS, the CLI 1.3.5 file sandbox accepted `/tmp` and rejected the per-user directory returned by Python's default temporary directory lookup during validation. The [attachment wrapper](/smart-sheets) and [smart-page reader](/online-documents) use a fresh private subdirectory of `/tmp` on Unix. They separate `--output` for JSON from `--output-dir` for files. Put files for other operations such as smart-page imports under the CLI's working directory or an allowed temporary directory.
+
+Run `wecom-cli doctor --phase env,fs,output --max-mb 1` from the project directory. During validation on macOS, running the diagnostic inside `/tmp` caused the parent-directory check to flag a path that was already in the CLI's permitted temporary directory.
+
 ## Breaking changes
 
 | Legacy `0.1.x` | Current `1.1+` |
@@ -33,6 +43,7 @@ The Python layer detects the installed semantic version before choosing a comman
 |---|---|---|
 | Normal document create/write | Supported | Supported |
 | Normal document latest-body read | Unsupported | Supported |
+| Document search and smart-page outline or body reads | Unsupported | Supported when the methods are available |
 | Standard sheet structure/write | Supported | Supported |
 | Standard sheet cell-range read | Unsupported | Supported |
 | Smart-page empty create / Markdown import | Legacy create only | Supported |

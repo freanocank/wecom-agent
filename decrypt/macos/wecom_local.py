@@ -137,7 +137,8 @@ def cmd_export(args, js=False):
     try:
         result = export_chat(_store(info), INFO, options.conversation, options.out, days=options.days,
                              output_format=options.format, with_media=options.with_media,
-                             cache_root=_caches() if options.with_media else None)
+                             selection=options.selection, media_map=options.media_map,
+                             cache_root=_caches() if options.with_media or options.media in ("all", "images", "videos") else None)
     finally:
         info.close()
     if js:

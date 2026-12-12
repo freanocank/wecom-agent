@@ -18,16 +18,7 @@ The shared crypto module validates candidate keys before decrypting a database. 
 
 ## macOS workflow
 
-The WeCom desktop client must be running and signed in. The first key-capture setup is documented in `docs/解密思路.md`.
-
-```bash
-python3 decrypt/macos/read_wecom.py
-python3 decrypt/macos/find_key_fast.py
-python3 decrypt/macos/decrypt_wxwork.py
-python3 decrypt/macos/monitor.py --once
-```
-
-Use `read_wecom.py` for the normal end-to-end path. The narrower scripts are useful when diagnosing an individual phase.
+Use a snapshot from an approved account. Select `WECOM_PROFILE` when multiple accounts are present. Verify the timestamp before relying on local results. If data is missing, use the official interface within the approved scope or obtain an authorized snapshot. Keep platform protections in place.
 
 ## Query local data
 
@@ -91,6 +82,25 @@ Windows uses singular cache names (`Image`, `File`, `Voice`, `Emotion`) with the
 
 The corrected macOS type labels (14=image, 16=voice) and native cache relations were checked on WeCom 5.0.12. A temporary local smoke run decrypted Info.db/Session.db, including the live Session WAL, and checked 60 media messages: 33 resolved, 27 not cached. Only aggregate counts were recorded, and temporary private outputs were removed. Windows adapters and Win32 shared WAL reading are covered by synthetic fixtures in CI; no current native Windows account was used for this change.
 
+## Choose pictures and videos
+
+Use `--media all` for pictures and videos, `images` or `videos` for one kind, and `none` for messages only. With no media arguments, the original text-only default stays in effect. The legacy `--with-media` option above is a separate workflow that also copies files and voice.
+
+```bash
+python3 decrypt/macos/wecom_local.py export 101 --out chat.html --media all --single-file \
+  --media-sender "陈宁" --media-start 2026-12-10 --media-end 2026-12-12 --media-max-mb 20
+python3 decrypt/macos/wecom_local.py export 101 --out selected.html --media videos --media-id 23 --media-id 42
+python3 decrypt/macos/wecom_local.py export 101 --out mapped.html --media-map files.json --single-file
+```
+
+The same options work with the Windows exporter and `decrypt/export_wxwork.py --conversation 101`. Use `--days` to limit the transcript. Media filters preserve all messages in that window.
+
+- Repeat `--media-sender` for alternative exact display names or sender IDs. Repeat `--media-id` for alternative `local_id` values from this conversation. Combine filters to require every condition. Dates use the transcript's local calendar, including both endpoints. `--media-max-mb` limits each original file in MiB.
+- Automatic matching uses the cache profiles above for images and video files sent as file messages. A file message needs its resource ID and original name. The exporter checks the media signature. It does not infer native video IDs from unrecognized message formats.
+- For other videos or a saved copy, use a JSON object such as `{"22":"saved/menu.png","23":"saved/review.mp4"}`. Use only IDs from the current conversation. Relative paths start at the map's parent directory. A map by itself is an allowlist. Combining it with `--media` enables cache matching for unmapped messages. An explicit mapping always takes precedence.
+- In HTML, `--single-file` embeds the selected assets using data URLs and cleans up temporary files. Without it, keep the linked assets and manifest together. MP4 and WebM playback depends on the browser's codec support. Images support JPEG, PNG, GIF and WebP. The exporter does not transcode or fetch remote content.
+- Base64 adds roughly one third to the included file sizes. For many large recordings use linked assets or a smaller media window. Share a self-contained page only with people who should have the original files.
+
 ## Relocated data and multiple accounts
 
 | Variable | Purpose |
@@ -112,14 +122,7 @@ The macOS monitor watches main-file and WAL changes, persists a profile-scoped l
 
 ## Windows workflow
 
-Install Python and `pycryptodome`, then use the PowerShell coordinator or the Python reader directly:
-
-```powershell
-powershell -ExecutionPolicy Bypass -File decrypt/windows/run.ps1 <command>
-powershell -ExecutionPolicy Bypass -File decrypt/windows/run_test.ps1
-powershell -ExecutionPolicy Bypass -File decrypt/windows/find_key.ps1
-python decrypt/windows/wecom_win.py <key> <command>
-```
+Use the current user's approved local data. Select the exact account directory containing `message.db` with `WECOM_DATA_DIR`. Ownership checks reject redirected or unverified paths. Live access is restricted to the current Windows user and desktop session without elevation. Windows user identity alone cannot establish which business account is authorized. Stop on an identity or scope error. Never pass credentials in command arguments.
 
 ## Document and media behavior
 
@@ -129,4 +132,4 @@ Optional parsing packages include `openpyxl`, `pdfplumber`, and `python-docx`. O
 
 ## Data handling
 
-Decrypted databases, key files, exports, and local runtime data are ignored by Git. Keep them on the authorized device and review the [security rules](/security) before sharing diagnostics.
+Keep all private runtime files outside version control, including portable HTML with embedded media. Git ignore rules only cover known patterns. Keep them on the authorized device and review the [security rules](/security) before sharing diagnostics.

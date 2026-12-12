@@ -348,10 +348,12 @@ def main():
     import argparse
     try:
         from .local_query import MessageStore, validate_window
+        from .media_selection import MediaSelection, add_media_options
         from .transcript_export import export_all, export_chat
         from .macos import wecom_paths
     except ImportError:
         from local_query import MessageStore, validate_window
+        from media_selection import MediaSelection, add_media_options
         from transcript_export import export_all, export_chat
         from macos import wecom_paths
     parser = argparse.ArgumentParser(description=__doc__)
@@ -361,20 +363,23 @@ def main():
     parser.add_argument("--days", type=int)
     parser.add_argument("--format", choices=("txt", "markdown", "html", "json", "csv"))
     parser.add_argument("--with-media", action="store_true")
+    add_media_options(parser)
     parser.add_argument("--cache-dir")
     options = parser.parse_args()
     try:
         validate_window(days=options.days)
-        if (options.with_media or options.format) and not options.conversation:
-            raise ValueError("--with-media/--format 需要 --conversation；--out 为导出文件路径")
+        selection = MediaSelection.from_args(options)
+        if (options.with_media or options.format or options.media or options.media_map or options.single_file) and not options.conversation:
+            raise ValueError("指定导出格式或媒体时需要 --conversation，--out 为导出文件路径")
         conn = connect_readonly(options.db)
         try:
             store = MessageStore(conn, users=_load_user_names(options.db))
             if options.conversation:
                 result = export_chat(store, options.db, options.conversation, options.out,
                                      days=options.days, output_format=options.format,
-                                     with_media=options.with_media,
-                                     cache_root=(options.cache_dir or wecom_paths.caches()) if options.with_media else None)
+                                     with_media=options.with_media, selection=selection, media_map=options.media_map,
+                                     cache_root=(options.cache_dir or wecom_paths.caches())
+                                     if options.with_media or options.media in ("all", "images", "videos") else None)
             else:
                 result = export_all(store, options.out, days=options.days, chinese_headers=True)
         finally:

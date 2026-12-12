@@ -3,11 +3,13 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 [![Agent Skill](https://img.shields.io/badge/Agent%20Skill-Codex-blue.svg)](SKILL.md)
 [![Python](https://img.shields.io/badge/Python-3.10%2B-blue.svg)](https://www.python.org/)
-[![CI](https://github.com/tzwkb/wecom-agent/actions/workflows/ci.yml/badge.svg)](https://github.com/tzwkb/wecom-agent/actions/workflows/ci.yml)
+[![CI](https://github.com/freanocank/wecom-agent/actions/workflows/ci.yml/badge.svg)](https://github.com/freanocank/wecom-agent/actions/workflows/ci.yml)
 
 [Documentation](https://wecom-agent.readthedocs.io/en/latest/) | English | [中文](README_ZH.md)
 
-Agent Skill — WeCom local-decrypt reading plus WecomTeam CLI/Bot operations for chat search, media/file discovery, todos, and online documents/sheets.
+WeCom Agent decrypts, searches and exports local WeCom chat history and cached media. It also works with online documents and sheets through the official WeCom CLI.
+
+This independent project is unaffiliated with Tencent. Confirm [access and data handling](SECURITY.md) with your organization before use.
 
 ## Capabilities
 
@@ -21,15 +23,17 @@ The legacy self-built app HTTP API is no longer the main path. Historical chat r
 
 ## Local Reading
 
+The following examples query and export a local snapshot on macOS. Set `WECOM_PROFILE` if you have multiple accounts. Windows requires the selected account directory in `WECOM_DATA_DIR`.
+
 ```bash
 PY=/opt/homebrew/bin/python3
-$PY decrypt/macos/read_wecom.py
 $PY decrypt/macos/wecom_local.py stats
 $PY decrypt/macos/wecom_local.py contacts <name>
 $PY decrypt/macos/wecom_local.py search <query>
 $PY decrypt/macos/wecom_local.py conversations --limit 100 --offset 0 --json
 $PY decrypt/macos/wecom_local.py chat <conversation-id> --days 7 --limit 50 --json
 $PY decrypt/macos/wecom_local.py export <conversation-id> --out decrypt/macos/export/chat.html --with-media
+$PY decrypt/macos/wecom_local.py export <conversation-id> --out chat.html --media all --single-file --media-max-mb 20
 $PY decrypt/macos/wecom_local.py members <conversation-id>
 $PY decrypt/macos/monitor.py --poll 30
 $PY decrypt/macos/voice_transcribe.py
@@ -37,7 +41,9 @@ $PY decrypt/macos/voice_transcribe.py
 
 Local queries preserve full text and line breaks. MCP conversation/message queries are paginated; duplicate conversation names require an explicit ID. Exports support TXT, Markdown, HTML, JSON and CSV. `--with-media` links native WeCom resource IDs to cached images, files, voice and emotions, with a per-message JSON manifest and a fresh asset directory. Missing, encrypted, ambiguous and unknown media stay explicit. See [local reading and exports](docs/local-reading.md).
 
-Select multiple accounts explicitly with `WECOM_PROFILE` (macOS) or `WECOM_DATA_DIR` (Windows). Relocated decrypted databases and media caches use `WECOM_DECRYPTED_DIR` and `WECOM_CACHE_DIR`.
+Relocated decrypted databases and media caches use `WECOM_DECRYPTED_DIR` and `WECOM_CACHE_DIR`.
+
+For [selective offline export](docs/local-reading.md#choose-pictures-and-videos), use `--media images`, `--media videos` or `--media all`. Add `--single-file` to embed the chosen pictures and playable videos in HTML. Filter by sender, local message ID, dates or per-file size. Use the existing `--with-media` separately for a wider cache export that includes files and voice.
 
 ## Online Documents And Sheets
 
@@ -51,10 +57,10 @@ $PY -m online.selfcheck
 
 Implemented wrappers:
 
-- `online.docs`: create/read normal documents, overwrite Markdown content, and create/import smart pages; structured legacy smart-page payloads remain limited to CLI `0.1.x`.
+- `online.docs` supports [document search](docs/online-documents.md), normal document creation, reading and Markdown replacement, plus smart-page navigation, reading, creation and import.
 - `online.local_docs`: read locally cached/downloaded documents as a fallback when online content APIs are unavailable.
-- `online.sheets`: create online sheets, read metadata and cell ranges, add/delete subsheets, append rows, and update ranges.
-- `online.smartsheets`: create smart sheets, manage child sheets/fields/records, and read records across legacy and current CLI generations.
+- `online.sheets` supports sheet creation and editing, used ranges, formula and style reads, scoped CSV and workbook version history.
+- `online.smartsheets` supports managing child sheets, fields and records, paging through filtered views, selecting columns, sorting and downloading individual file attachments. See [MCP tools](docs/mcp-tools.md).
 
 `wecom-cli 1.1+` introduced a breaking nested command model and added online document, sheet, smart-page, and smart-sheet services. The wrappers detect the installed generation and translate current payloads. Structured legacy smart-page `pages` remain fail-closed because they cannot be mapped losslessly; use Markdown import instead. See [the migration note](docs/wecom-cli-migration.md).
 
@@ -64,7 +70,7 @@ Implemented wrappers:
 bash setup.sh
 ```
 
-MCP keeps local tools (`wecom_contacts`, `wecom_search`, `wecom_openfile`, etc.), adds local document fallback tools (`wecom_local_doc_read_path`, `wecom_local_doc_search`), and exposes current online reads including `wecom_doc_read`, `wecom_sheet_get_range`, and `wecom_smartsheet_records`. Online write tools require `confirmed=True`.
+MCP offers local tools such as `wecom_contacts`, `wecom_search` and `wecom_openfile` and local document fallback tools `wecom_local_doc_read_path` and `wecom_local_doc_search`. Online reads include `wecom_doc_search`, `wecom_doc_read`, `wecom_smartpage_read`, `wecom_sheet_get_range` and `wecom_smartsheet_records`. Online write tools require `confirmed=True`.
 
 `setup.sh` creates an isolated `.venv` from the pinned [requirements](requirements.txt). Optional local document parsers are listed in [requirements-documents.txt](requirements-documents.txt).
 
@@ -92,6 +98,6 @@ tests/                            unit tests
 
 ## Safety
 
-- Read only the user's own device/account.
-- Decryption outputs, keys, credentials, and runtime data stay gitignored.
+- MCP responses can reach the host, logs and cloud models. The default is full access to the tool set. Set `WECOM_MCP_MODE=documents-readonly` or `off` in the server environment and reconnect to limit exposure.
+- Keep snapshots, credentials and exports outside version control. Review staged changes even when ignore rules and hooks are active.
 - Every online write operation must confirm target, content, and impact before execution.

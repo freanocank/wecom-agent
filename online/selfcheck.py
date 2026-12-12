@@ -6,21 +6,28 @@ import subprocess
 from . import wecom_cli
 
 CURRENT_SERVICES = ("doc", "sheet", "smartsheet", "smartpage")
+# WecomTeam's shared skill minimum is distinct from the 1.1 command-model change.
+OFFICIAL_SKILL_MIN = (1, 2, 1)
+READ_METHODS = (
+    "doc search", "doc contents get", "smartpage pages get",
+    "sheet workbook get", "sheet cells get", "sheet version get", "sheet version list",
+    "smartsheet views list", "smartsheet records list", "smartsheet files download",
+)
 
 
 def wrapper_support(generation):
     if generation == "current":
         return {
-            "documents": {"read": "supported", "write": "supported"},
+            "documents": {"search": "supported", "read": "supported", "write": "supported"},
             "sheets": {"read": "supported", "write": "supported"},
-            "smartpages": {"create": "supported", "import": "supported", "structured_pages": "legacy-only"},
+            "smartpages": {"read": "supported", "create": "supported", "import": "supported", "structured_pages": "legacy-only"},
             "smartsheets": {"read": "supported", "write": "supported"},
         }
     if generation == "legacy":
         return {
-            "documents": {"read": "unsupported", "write": "supported"},
+            "documents": {"search": "unsupported", "read": "unsupported", "write": "supported"},
             "sheets": {"read": "unsupported", "write": "supported"},
-            "smartpages": "supported",
+            "smartpages": {"read": "unsupported", "create": "supported", "import": "unsupported", "structured_pages": "supported"},
             "smartsheets": "supported",
         }
     return {
@@ -48,12 +55,22 @@ def collect():
     for service in names:
         services[service] = "available" if _safe_available(service) else "unavailable"
 
+    method_help = {}
+    if generation == "current":
+        for command in READ_METHODS:
+            if services[command.split()[0]] == "available":
+                method_help[command] = "available" if _safe_available(command) else "unavailable"
+            else:
+                method_help[command] = "not_checked"
+
     return {
         "version": version_text,
         "generation": generation,
         "auth_status": auth,
-        "upgrade_recommended": generation == "legacy",
+        "official_skill_minimum": ".".join(map(str, OFFICIAL_SKILL_MIN)),
+        "upgrade_recommended": generation != "unknown" and wecom_cli.parse_version(version_text) < OFFICIAL_SKILL_MIN,
         "services": services,
+        "method_help": method_help,
         "python_wrappers": wrapper_support(generation),
     }
 

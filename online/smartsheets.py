@@ -1,10 +1,20 @@
 """Smart-sheet helpers backed by legacy and current wecom-cli commands."""
 
+import shutil
+import subprocess
+import tempfile
+from pathlib import Path
+from urllib.parse import urlsplit
+
 from .wecom_cli import (
+    CLI_TEMP_DIR,
     WecomCliCompatibilityError,
+    WecomCliError,
     call_json,
+    checked_output_file,
     current_target_payload,
     doc_call,
+    file_response,
     require_confirmation,
     resolve_generation,
     target_payload,
@@ -194,6 +204,28 @@ def delete_records(docid=None, url=None, sheet_id="", record_ids=None, confirmed
     return _legacy_call("smartsheet_delete_records", payload, runner)
 
 
+def _page(limit, cursor=None, start=None):
+    if type(limit) is not int or not 1 <= limit <= 1000:
+        raise ValueError("limit must be an integer from 1 to 1000.")
+    page = {"limit": limit}
+    if cursor:
+        page["cursor"] = cursor
+    elif start is not None:
+        if type(start) is not int or start < 0:
+            raise ValueError("start must be a non-negative integer.")
+        page["start"] = start
+    return page
+
+
+def get_views(docid=None, url=None, sheet_id="", limit=100, cursor=None, runner=None, cli_version=None):
+    if not _current(cli_version, runner):
+        raise WecomCliCompatibilityError("smartsheet views list requires wecom-cli 1.1+.")
+    _required(sheet_id, "sheet_id")
+    payload = _current_target(docid, url)
+    payload.update(sheet_id=sheet_id, **_page(limit, cursor))
+    return _current_call("views", "list", payload, runner)
+
+
 def get_records(
     docid=None,
     url=None,
@@ -214,10 +246,22 @@ def get_records(
         raise WecomCliCompatibilityError("smartsheet records list requires wecom-cli 1.1+.")
     _required(sheet_id, "sheet_id")
     payload = _current_target(docid, url)
-    payload.update({"sheet_id": sheet_id, "limit": limit})
+    payload.update(sheet_id=sheet_id, **_page(limit, cursor, start))
+    if field_ids is not None and field_titles is not None:
+        raise ValueError("Choose field_ids or field_titles.")
+    fields = field_ids if field_ids is not None else field_titles
+    if fields is not None:
+        if not isinstance(fields, list) or not fields or not all(isinstance(f, str) and f.strip() for f in fields):
+            raise ValueError("Specify a non-empty list of fields.")
+        if limit * len(fields) >= 10000:
+            raise ValueError("Reduce limit or select fewer fields (limit * columns must be below 10000).")
+    if filter_spec is not None:
+        conditions = filter_spec.get("conditions") if isinstance(filter_spec, dict) else None
+        if not isinstance(conditions, list) or not conditions or not all(isinstance(c, dict) and c for c in conditions):
+            raise ValueError("filter_spec requires a non-empty conditions array.")
+    if sort is not None and (not isinstance(sort, list) or not all(isinstance(s, dict) for s in sort)):
+        raise ValueError("sort must be an array of objects.")
     optional = {
-        "cursor": cursor,
-        "start": start,
         "key_type": _current_key_type(key_type),
         "field_ids": field_ids,
         "field_titles": field_titles,
@@ -227,3 +271,38 @@ def get_records(
     }
     payload.update({key: value for key, value in optional.items() if value is not None})
     return _current_call("records", "list", payload, runner)
+
+
+def download_attachment(file_url, runner=None, cli_version=None):
+    """Download one attachment.fileUrl through the CLI into a private, fresh directory."""
+    if not file_url or len(file_url) > 1024 or any(c.isspace() or ord(c) < 32 for c in file_url):
+        raise ValueError("Expected the unmodified fileUrl from an attachment field.")
+    if not file_url.startswith("*ss*") or len(file_url) == 4:
+        parsed = urlsplit(file_url)
+        if parsed.scheme != "https" or not parsed.hostname or parsed.username is not None:
+            raise ValueError("Use an HTTPS or *ss* fileUrl from records list, not a filename.")
+    if not _current(cli_version, runner):
+        raise WecomCliCompatibilityError("smartsheet files download requires a current wecom-cli.")
+
+    root = Path(tempfile.mkdtemp(prefix="wecom-attachment-", dir=CLI_TEMP_DIR)).resolve()
+    complete = False
+    try:
+        try:
+            result, files = file_response(root, ["smartsheet", "files", "download"], {"url": file_url}, runner)
+        except (WecomCliError, subprocess.TimeoutExpired) as exc:
+            reason = "timed out" if isinstance(exc, subprocess.TimeoutExpired) else f"failed (exit {exc.returncode})"
+            raise ValueError(f"Attachment download {reason}. Check CLI support and file access.") from None
+        if not isinstance(result, dict) or result.get("error") or result.get("errcode"):
+            raise ValueError("The CLI did not return a successful attachment response.")
+        path, size = result.get("file_path"), result.get("size")
+        if not isinstance(path, str) or not path or type(size) is not int or size < 0:
+            raise ValueError("The CLI did not return a file_path and byte size.")
+        saved = checked_output_file(files, path)
+        if saved.stat().st_size != size:
+            raise ValueError("Downloaded attachment size differs from the CLI response.")
+        saved.chmod(0o600)
+        complete = True
+        return {"file_path": str(saved.resolve()), "size": size}
+    finally:
+        if not complete:
+            shutil.rmtree(root, ignore_errors=True)

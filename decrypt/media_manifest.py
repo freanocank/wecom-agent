@@ -15,9 +15,11 @@ from pathlib import Path
 
 try:
     from .local_io import atomic_output
+    from .media_selection import stage_media
     from .protobuf_fields import fields, single_text
 except ImportError:
     from local_io import atomic_output
+    from media_selection import stage_media
     from protobuf_fields import fields, single_text
 
 MEDIA_TYPES = {4: "image", 14: "image", 15: "file", 16: "voice", 29: "image"}
@@ -156,9 +158,7 @@ def copy_cached(source, cache_root, destination_root, *, image=False):
     return relative
 
 
-def export_media(rows, database, cache_root, output_path):
-    output_path = Path(output_path)
-    directory = output_path.parent / (output_path.stem + ".assets-" + uuid.uuid4().hex[:16])
+def _manifest(database):
     snapshot = hashlib.sha256()
     database = Path(database).resolve()
     for path in (database, Path(str(database) + "-wal")):
@@ -168,16 +168,83 @@ def export_media(rows, database, cache_root, output_path):
         except FileNotFoundError:
             pass
     snapshot_id = snapshot.hexdigest()
-    manifest = {"version": 1, "source": "wecom-local-cache", "snapshot": snapshot_id,
-                "database": database.name, "assets_directory": None, "entries": []}
+    return {"version": 1, "source": "wecom-local-cache", "snapshot": snapshot_id,
+            "database": database.name, "assets_directory": None, "entries": []}
+
+
+def _entry(manifest, row, kind):
+    return {"message": {"snapshot": manifest["snapshot"], "database": manifest["database"], "table": row["table"],
+                        "conversation_id": row["conv_id"], "local_id": row["local_id"],
+                        "server_id": row["server_id"]},
+            "kind": kind, "files": []}
+
+
+def export_selected(rows, database, cache_root, directory, selection, mapping):
+    """Match local IDs within one conversation. Explicit file mappings take priority."""
+    manifest = _manifest(database)
+    manifest["source"] = "wecom-local-media"
+    matched = set()
+    index = None
+    for row in rows:
+        lid = str(row["local_id"])
+        paths = mapping.get(lid, ())
+        if paths:
+            matched.add(lid)
+        kind = MEDIA_TYPES.get(row["type_code"])
+        if paths and row["type_code"] == 4:
+            kind = None  # A composite message may contain a video.
+        if kind == "file" and not paths:
+            reference = resource(row)
+            if not reference or Path(reference[1]).suffix.lower() not in (".mp4", ".m4v", ".webm"):
+                continue
+            kind = "video"
+        elif kind != "image":
+            if not paths:
+                continue
+            kind = None  # A user-supplied file is identified by its signature.
+        entry = _entry(manifest, row, kind or "media")
+        manifest["entries"].append(entry)
+        if ((kind and not selection.allows(kind))
+                or not selection.matches(row["sender"], row["sender_id"], row["time"], lid)):
+            entry.update(status="excluded", reason="selection")
+            continue
+        if len(paths) > 1:
+            entry.update(status="ambiguous", reason="multiple_mapped_candidates")
+            continue
+        if paths:
+            source = paths[0]
+        elif selection.mode is None or not cache_root:
+            entry.update(status="not_found", reason="no_mapping" if selection.mode is None else "cache_root_unavailable")
+            continue
+        else:
+            if index is None:
+                index = CacheIndex(cache_root, exclude=directory)
+            status, reason, source = index.resolve(row)
+            if source is None:
+                entry.update(status=status, reason=reason)
+                continue
+            if source.is_symlink() or not contained(source, index.root):
+                entry.update(status="unreadable", reason="unsafe_source_path")
+                continue
+        item = stage_media(source, directory, lid, kind, selection)
+        if item["status"] == "resolved":
+            entry["files"] = [item.pop("path")]
+            item["reason"] = "mapped" if paths else "resource_id_match"
+            manifest["assets_directory"] = directory.name
+        entry.update(item)
+    manifest["unmatched_mapping_count"] = len(mapping.keys() - matched)
+    return manifest
+
+
+def export_media(rows, database, cache_root, output_path):
+    output_path = Path(output_path)
+    directory = output_path.parent / (output_path.stem + ".assets-" + uuid.uuid4().hex[:16])
+    manifest = _manifest(database)
     index = CacheIndex(cache_root, exclude=directory) if cache_root else None
     for row in rows:
         if row["type_code"] not in MEDIA_TYPES:
             continue
-        entry = {"message": {"snapshot": snapshot_id, "database": database.name, "table": row["table"],
-                             "conversation_id": row["conv_id"], "local_id": row["local_id"],
-                             "server_id": row["server_id"]},
-                 "kind": MEDIA_TYPES[row["type_code"]], "files": []}
+        entry = _entry(manifest, row, MEDIA_TYPES[row["type_code"]])
         status, reason, source = index.resolve(row) if index else ("not_found", "cache_root_unavailable", None)
         if source is not None:
             try:

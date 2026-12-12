@@ -13,6 +13,12 @@ Only access a device, WeCom account, enterprise, conversation, or document when 
 
 Do not use the project to bypass organizational policy, access another person's account, or collect data outside the operator's approved scope.
 
+Use existing authorization for the same task and data scope. Ask only for missing details. Before sharing an export, verify that the recipient and purpose are covered by the organization's policy.
+
+## MCP disclosure
+
+A local server can send results to a remote model through the host. Check the host, retention, region and logging policy. Set `WECOM_MCP_MODE=documents-readonly` to register only selected online read tools, or `off` to register none. Unset or `full` keeps every tool. Unrecognized values register none. Restart the server and reconnect after changing the service environment. This does not restrict other clients, terminal commands or existing records.
+
 ## Local secret handling
 
 The repository ignores known key and decrypt outputs, including:
@@ -31,7 +37,7 @@ Keep these artifacts local. Do not paste keys, decrypted databases, raw conversa
 
 All wrapped online writes call `require_confirmation()`. They fail locally unless the caller supplies `confirmed=True`.
 
-Confirm all three items immediately before a write:
+Check these three items before a write. A user instruction that clearly authorizes the exact change is sufficient. Ask only if the authorization is missing or unclear.
 
 1. The exact target document, sheet, or record set.
 2. The exact content or structural change.

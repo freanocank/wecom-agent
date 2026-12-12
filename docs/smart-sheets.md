@@ -90,6 +90,33 @@ page = get_records(
 
 Use the returned cursor for the next page. Legacy CLI `0.1.x` does not expose record reads and raises a compatibility error.
 
+### Read one view and its attachments
+
+```python
+from online.smartsheets import get_views, get_records, download_attachment
+
+target = {"docid": "DOC_ID", "sheet_id": "SHEET_ID"}
+views = get_views(**target)
+page = get_records(
+    **target, view_id="VIEW_ID", field_titles=["Status", "Evidence"], limit=20,
+    filter_spec={"conjunction": "and", "conditions": [{
+        "field_title": "Status", "field_type": "single_select", "operator": "is",
+        "string_value": {"value": ["Ready"]},
+    }]},
+    sort=[{"field_title": "Status", "desc": False}],
+)
+# After selecting the requested record and its attachment field:
+# saved = download_attachment(attachment["fileUrl"])
+```
+
+Use a returned view ID and field names or field IDs. Keep the same options for subsequent pages. `cursor` takes precedence over `start`. Limit each page to 1–1000 rows and fewer than 10,000 cells. If you omit the field selection, check the field count before choosing the limit.
+
+For a requested file, take the exact `fileUrl` from the selected record's `attachment` value. If only the filename is visible, use `records list` for that record. Pass the HTTPS URL or opaque `*ss*` reference as data. Do not guess URLs, upload files, or use image fields. The wrapper asks the official CLI to save one file in a fresh private temporary directory and checks its path and byte count. Copy the returned file to the intended local destination for long-term use. An error or an incomplete response leaves no accepted file.
+
+See the official [record read guide](https://github.com/WecomTeam/wecom-cli/blob/main/skills/wecomcli-smartsheet/references/smart-sheet-read.md) and [attachment guide](https://github.com/WecomTeam/wecom-cli/blob/main/skills/wecomcli-smartsheet/references/smart-sheet-file-download.md).
+
+### Write records
+
 ```python
 from online.smartsheets import add_records, delete_records, update_records
 

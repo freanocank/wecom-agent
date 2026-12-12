@@ -37,7 +37,7 @@ class Config:
         path = Path(path).expanduser().resolve()
         settings = json.loads(path.read_text(encoding="utf-8-sig"))
         if not isinstance(settings, dict):
-            raise ValueError("Expected a config JSON object.")
+            raise TypeError("Expected a config JSON object.")
         subjects = settings.get("subjects", [])
         if not isinstance(subjects, list) or any(not isinstance(s, str) or not s.strip() for s in subjects):
             raise ValueError("Expected an array of exact meeting subjects.")
@@ -54,7 +54,7 @@ class Config:
         tz = timezone(timedelta(minutes=offset))
         not_before = settings.get("not_before")
         if not_before is not None:
-            not_before = _canonical_time(not_before).replace(tzinfo=tz)
+            not_before = _canonical_time(not_before, tz)
         return cls(path.parent, frozenset(subjects), subject_pattern, exclude_subject_pattern, hours, tz, not_before)
 
     def matches_subject(self, subject):
@@ -76,8 +76,8 @@ def _pattern(value):
     return re.compile(value, re.IGNORECASE)
 
 
-def _canonical_time(value):
-    parsed = datetime.strptime(value, TIME_FORMAT)
+def _canonical_time(value, tz):
+    parsed = datetime.strptime(value, TIME_FORMAT).replace(tzinfo=tz)
     if parsed.strftime(TIME_FORMAT) != value:
         raise ValueError("Expected a canonical local datetime.")
     return parsed

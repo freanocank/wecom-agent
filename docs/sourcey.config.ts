@@ -9,7 +9,7 @@ export default defineConfig({
   name: "WeCom Agent",
   siteUrl: canonicalUrl.origin,
   baseUrl: canonicalUrl.pathname,
-  repo: "https://github.com/tzwkb/wecom-agent",
+  repo: "https://github.com/freanocank/wecom-agent",
   editBranch: "main",
   editBasePath: "docs",
   theme: {
