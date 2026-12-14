@@ -11,12 +11,14 @@ Search and export authorized WeCom chat history and cached media. Work with onli
 
 This independent project is unaffiliated with Tencent. Confirm [access and data handling](SECURITY.md) with your organization before use.
 
+[Online documents and sheets](#online-documents-and-sheets) · [MCP](#mcp) · [Safety](#safety) · [Troubleshooting](docs/troubleshooting.md)
+
 ## Capabilities
 
-| Track | Capability | Status |
+| Task | Capability | Status |
 |---|---|---|
-| B local reading | Decrypt/export local chats, contacts, conversations, full-text search, stats, media export, local file discovery | Available |
-| A online operations | WecomTeam `wecom-cli` wrapper for documents, online sheets, smart sheets, todos, and other supported online APIs | Partially available, permission-dependent |
+| Local history | Decrypt/export local chats, contacts, conversations, full-text search, stats, media export, local file discovery | Available |
+| Online workspace | WecomTeam `wecom-cli` wrapper for documents, online sheets, smart sheets, todos, and other supported online APIs | Partially available, permission-dependent |
 | Realtime interaction | WecomTeam Bot SDK WebSocket receive/reply path | Planned |
 
 The legacy self-built app HTTP API is no longer the main path. Historical chat reading defaults to local decrypt; online write operations go through WecomTeam `wecom-cli`.

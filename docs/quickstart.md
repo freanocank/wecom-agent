@@ -17,7 +17,7 @@ Start with a read-only local command. Add online operations only after the local
 ## Clone and verify the project
 
 ```bash
-git clone https://github.com/tzwkb/wecom-agent.git
+git clone https://github.com/freanocank/wecom-agent.git
 cd wecom-agent
 python3 -m venv .venv
 .venv/bin/python -m pip install -r requirements.txt
