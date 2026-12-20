@@ -1,6 +1,6 @@
 # WeCom Agent
 
-[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
+[![License: MITNC-1.0](https://img.shields.io/badge/License-MITNC--1.0-red.svg)](LICENSE)
 [![Agent Skill](https://img.shields.io/badge/Agent%20Skill-Codex-blue.svg)](SKILL.md)
 [![Python](https://img.shields.io/badge/Python-3.10%2B-blue.svg)](https://www.python.org/)
 [![CI](https://github.com/freanocank/wecom-agent/actions/workflows/ci.yml/badge.svg)](https://github.com/freanocank/wecom-agent/actions/workflows/ci.yml)
@@ -113,3 +113,7 @@ tests/                            单元测试
 感谢所有[代码贡献者](https://github.com/freanocank/wecom-agent/graphs/contributors)，也感谢报告问题、提出建议和参与测试的朋友。每当我们合并或部分采纳外部 PR，都会在这里注明作者、具体贡献和原始 PR 链接。
 
 - [@wdfk-prog](https://github.com/wdfk-prog) 让 Windows 用户可以导出多层合并转发记录中的图片。作者用真实聊天记录测试，确认导出的图片与缓存原图一致（[PR #4](https://github.com/freanocank/wecom-agent/pull/4)）。
+
+## 许可范围
+
+MITNC-1.0 适用于项目维护者的原创部分。上游代码和原以 MIT 许可提交的第三方贡献保留[原许可](THIRD-PARTY-NOTICES.txt)。

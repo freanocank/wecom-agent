@@ -1,6 +1,6 @@
 # WeCom Agent
 
-[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
+[![License: MITNC-1.0](https://img.shields.io/badge/License-MITNC--1.0-red.svg)](LICENSE)
 [![Agent Skill](https://img.shields.io/badge/Agent%20Skill-Codex-blue.svg)](SKILL.md)
 [![Python](https://img.shields.io/badge/Python-3.10%2B-blue.svg)](https://www.python.org/)
 [![CI](https://github.com/freanocank/wecom-agent/actions/workflows/ci.yml/badge.svg)](https://github.com/freanocank/wecom-agent/actions/workflows/ci.yml)
@@ -111,3 +111,7 @@ tests/                            unit tests
 Thank you to our [code contributors](https://github.com/freanocank/wecom-agent/graphs/contributors) and everyone who reports issues, suggests improvements, or tests changes. When we merge a community pull request or adopt part of it, we credit the author here, describe their contribution, and link to the original PR.
 
 - [@wdfk-prog](https://github.com/wdfk-prog) added support for exporting images from nested forwarded chats on Windows. They tested the feature with real chat records and confirmed that the exported images matched the cached originals ([PR #4](https://github.com/freanocank/wecom-agent/pull/4)).
+
+## License
+
+MITNC-1.0 covers the maintainer’s original work. Upstream code and third-party contributions received under MIT retain their [original terms](THIRD-PARTY-NOTICES.txt).
