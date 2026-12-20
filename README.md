@@ -1,6 +1,6 @@
 # WeCom Agent
 
-[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
+[![License: MITNC-1.0](https://img.shields.io/badge/License-MITNC--1.0-red.svg)](LICENSE)
 [![Agent Skill](https://img.shields.io/badge/Agent%20Skill-Codex-blue.svg)](SKILL.md)
 [![Python](https://img.shields.io/badge/Python-3.10%2B-blue.svg)](https://www.python.org/)
 [![CI](https://github.com/tzwkb/wecom-agent/actions/workflows/ci.yml/badge.svg)](https://github.com/tzwkb/wecom-agent/actions/workflows/ci.yml)
@@ -95,3 +95,7 @@ tests/                            unit tests
 - Read only the user's own device/account.
 - Decryption outputs, keys, credentials, and runtime data stay gitignored.
 - Every online write operation must confirm target, content, and impact before execution.
+
+## License
+
+MITNC-1.0 covers the maintainer’s original work. Upstream code and third-party contributions received under MIT retain their [original terms](THIRD-PARTY-NOTICES.txt).

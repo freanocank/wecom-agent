@@ -1,6 +1,6 @@
 # WeCom Agent
 
-[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
+[![License: MITNC-1.0](https://img.shields.io/badge/License-MITNC--1.0-red.svg)](LICENSE)
 [![Agent Skill](https://img.shields.io/badge/Agent%20Skill-Codex-blue.svg)](SKILL.md)
 [![Python](https://img.shields.io/badge/Python-3.10%2B-blue.svg)](https://www.python.org/)
 [![CI](https://github.com/tzwkb/wecom-agent/actions/workflows/ci.yml/badge.svg)](https://github.com/tzwkb/wecom-agent/actions/workflows/ci.yml)
@@ -99,3 +99,7 @@ tests/                            单元测试
 - 仅读本人设备本人账号。
 - 解密产物、密钥、凭证和运行时数据均 `.gitignore`，不入库。
 - 任何线上写操作必须先确认对象、内容和影响范围。
+
+## 许可范围
+
+MITNC-1.0 适用于项目维护者的原创部分。上游代码和原以 MIT 许可提交的第三方贡献保留[原许可](THIRD-PARTY-NOTICES.txt)。
