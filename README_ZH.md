@@ -70,6 +70,8 @@ $PY -m online.selfcheck
 
 ## MCP
 
+用 [wecom_history](docs/history.md) 按会话、日期和发言人查历史，追溯原文、同步增量、核对附件版本、识别图片及语音或做语义检索。[在线办公工具](docs/mcp-tools.md#history-and-office-tools) 支持微盘、只读邮箱、在线 PPT、表格差异预览、纪要转待办和项目跟踪。
+
 ```bash
 bash setup.sh
 ```

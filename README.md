@@ -70,6 +70,8 @@ Implemented wrappers:
 
 ## MCP
 
+Use [local history](docs/history.md) for filtered queries, message context, incremental sync, attachment versions, OCR, voice and semantic search. [Office tools](docs/mcp-tools.md#history-and-office-tools) cover cloud drive, read-only mail, presentation pages, previewed sheet edits, meeting tasks and project tracking.
+
 ```bash
 bash setup.sh
 ```

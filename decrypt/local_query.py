@@ -81,6 +81,8 @@ class MessageStore:
             raise ValueError("消息表缺少稳定的本地消息 ID")
         self.server_id = "server_id" if platform == "windows" else "RID"
         self.has_server_id = self.server_id in columns
+        self.quote_column = next((c for c in ("reply_to_server_id", "quoted_server_id", "refer_server_id")
+                                  if c in columns), None)
 
     def conversations(self):
         q = (f"SELECT {quote_identifier(self.conv)}, COUNT(*), MAX(send_time) "
@@ -98,30 +100,46 @@ class MessageStore:
     def target(self, conversation):
         return resolve_conversation(conversation, self.conversations())
 
-    def iter_messages(self, *, conversation=None, days=None, descending=False):
+    def iter_messages(self, *, conversation=None, days=None, descending=False, since=None, until=None,
+                      types=None, limit=None, offset=0):
         validate_window(days=days)
         where, params = [], []
         if conversation is not None:
             where.append(quote_identifier(self.conv) + "=?")
             params.append(conversation)
         if days is not None:
+            since = time.time() - days * 86400
+        if since is not None:
             # Native send_time may be seconds or milliseconds.
             where.append("(CASE WHEN send_time>20000000000 THEN send_time/1000.0 ELSE send_time END)>=?")
-            params.append(time.time() - days * 86400)
+            params.append(since)
+        if until is not None:
+            where.append("(CASE WHEN send_time>20000000000 THEN send_time/1000.0 ELSE send_time END)<?")
+            params.append(until)
+        if types:
+            where.append("content_type IN (" + ",".join("?" for _ in types) + ")")
+            params.extend(types)
         selected = [self.local_id, self.conv, "sender_id", "content_type", "send_time", "content"]
         if self.has_server_id:
             selected.append(self.server_id)
+        if self.quote_column:
+            selected.append(self.quote_column)
         sql = "SELECT " + ",".join(quote_identifier(c) for c in selected)
         sql += " FROM " + quote_identifier(self.table)
         if where:
             sql += " WHERE " + " AND ".join(where)
         order = "DESC" if descending else "ASC"
         sql += f" ORDER BY send_time {order}, {quote_identifier(self.local_id)} {order}"
+        if limit is not None or offset:
+            validate_window(limit, offset)
+            sql += " LIMIT ? OFFSET ?"
+            params.extend([limit if limit is not None else -1, offset])
         for row in self.conn.execute(sql, params):
             data = dict(zip(selected, row))
             cid, sid, ct = data[self.conv], data["sender_id"], data["content_type"]
             yield {
                 "table": self.table, "local_id": data[self.local_id],
+                "_quoted_server_id": data.get(self.quote_column),
                 "server_id": data.get(self.server_id), "conv_id": str(cid),
                 "conversation": str(self.names.get(cid, self.names.get(str(cid), cid))),
                 "sender_id": sid, "sender": str(self.sender(sid)),
@@ -150,11 +168,14 @@ class MessageStore:
     def read_chat(self, conversation, *, limit=50, offset=0, days=None):
         validate_window(limit, offset, days)
         target = self.target(conversation)
-        rows, total = [], 0
-        for row in self.iter_messages(conversation=target["id"], days=days, descending=True):
-            if total >= offset and (limit is None or len(rows) < limit):
-                rows.append(public_message(row))
-            total += 1
+        since = time.time() - days * 86400 if days is not None else None
+        total = target["messages"]
+        if since is not None:
+            sql = (f"SELECT COUNT(*) FROM {quote_identifier(self.table)} WHERE {quote_identifier(self.conv)}=? "
+                   "AND (CASE WHEN send_time>20000000000 THEN send_time/1000.0 ELSE send_time END)>=?")
+            total = self.conn.execute(sql, (target["id"], since)).fetchone()[0]
+        rows = [public_message(r) for r in self.iter_messages(
+            conversation=target["id"], since=since, descending=True, limit=limit, offset=offset)]
         result = page(rows, total, limit, offset, "messages", sliced=True)
         result.update(conversation=target, days=days)
         return result

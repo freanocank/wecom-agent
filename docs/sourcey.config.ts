@@ -44,6 +44,7 @@ export default defineConfig({
               group: "Workflows",
               pages: [
                 "local-reading",
+                "history",
                 "online-documents",
                 "online-sheets",
                 "smart-sheets",
